@@ -21,3 +21,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Okna dodawania piosenek, szukania na YouTube i pobierania brakujących części są nowe: wyniki obok tego, co wybierasz, a każde pobieranie ma swój postęp i swój błąd.
 - Przy pierwszym uruchomieniu aplikacja pyta, gdzie przechowywać piosenki, a przy tworzeniu piosenki pyta ponownie, dopóki nie ma folderu.
 - Okna edytora nut, wybór tekstu, menu piosenki i komunikaty na dole wyglądają jak reszta Warsztatu; okładka i tło są obok siebie.
+- Port dla telefonów wpisuje się jako liczbę zamiast ustawiać suwakiem.

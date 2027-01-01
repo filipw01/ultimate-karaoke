@@ -439,7 +439,18 @@
 .uks-db { opacity: 0.5; width: 4.4em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Dropdown, in the window's type */
-.uks-settings .dropdown > button { font: inherit; font-weight: 600; }
+.uks-settings .dropdown > button {
+  height: auto;
+  min-height: 1.9em;
+  padding: 0.2em 0.5em 0.2em 0.75em;
+  border: 0.07em solid var(--uks-field-edge);
+  border-radius: 0.5em;
+  font: inherit;
+  font-weight: 600;
+}
+.uks-settings .dropdown > button .icon { width: 1em; height: 1em; }
+.uks-port { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.uks-port:disabled { opacity: 0.5; }
 .uks-settings .dropdown .list { font-size: 1em; }
 
 .uks-setting {

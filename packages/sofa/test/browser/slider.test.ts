@@ -148,10 +148,18 @@ describe('in a browser', { skip }, () => {
   });
   test('Phones locks the port until stopped', async () => {
     await visit('phones');
-    assert.deepEqual(await disabled('.uks-pane'), [true,true]);
+    const isLocked = () => page.js('document.querySelector(".uks-port").disabled');
+    assert.equal(await isLocked(), true);
     await page.click('.uks-pane [role=switch]');
-    await page.click('.uks-pane .uks-step:last-of-type');
-    assert.equal(await page.js('test.room.phones.view.status.port'), 8081);
+    assert.equal(await isLocked(), false);
+    const type = async (text: string) => {
+      await page.click('.uks-port');
+      await page.js(`document.querySelector('.uks-port').select(); document.execCommand('insertText', false, '${text}')`);
+      await page.key('Enter');
+      return page.js('[test.room.phones.view.status.port, document.querySelector(".uks-port").value]');
+    };
+    assert.deepEqual(await type('8081'), [8081, '8081']);
+    assert.deepEqual(await type('80'), [8081, '8081'], 'a system port is not taken');
   });
   test('Video switches the light theme', async () => {
     await visit('video');
