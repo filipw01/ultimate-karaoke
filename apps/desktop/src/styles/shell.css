@@ -285,6 +285,23 @@
   font-size: var(--notice-size);
 }
 
+.app .toasts:not(.during-song) .toast {
+  > .icon {
+    width: 1.4em;
+    height: 1.4em;
+  }
+
+  .icon-button {
+    width: 2em;
+    height: 2em;
+  }
+
+  .icon-button .icon {
+    width: 1.15em;
+    height: 1.15em;
+  }
+}
+
 .app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
   --notice-size: max(13px, 0.64 * var(--tv-size));
   --notice-height: calc(4.6 * var(--notice-size));
