@@ -9,7 +9,7 @@ import {
   deleteNotes, insertNote, mergeNote, moveBoundary, moveNotes, nudgeBreak, resizeNote, splitNote,
 } from './edit.ts';
 import { redo, undo } from './history.ts';
-import { addFlagHere, clearLoop, deleteFlag, nudgeFlag, toggleLoop } from './markers.ts';
+import { addFlagHere, clearLoop, deleteFlag, markRange, nudgeFlag, toggleLoop } from './markers.ts';
 import { clearSelection, extendSelection, selectAll, selectAtPlayhead, selectNext, setActiveSinger } from './select.ts';
 import { change, endOf, isDuetSong, primaryNote, selectedBreak, selectedNotes } from './state.ts';
 import type { EditorState, PickMode } from './state.ts';
@@ -20,7 +20,7 @@ type Direction = 1 | -1;
 /** Commands that only change the state: `runKey` runs them. */
 export type ModelCommand =
   | { do: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll' | 'selectAtPlayhead' | 'switchSinger' }
-  | { do: 'toggleLoop' | 'clearLoop' | 'toggleAlign' | 'escape' | 'delete' | 'split' | 'newNote' | 'addFlag' }
+  | { do: 'toggleLoop' | 'clearLoop' | 'markIn' | 'markOut' | 'toggleAlign' | 'escape' | 'delete' | 'split' | 'newNote' | 'addFlag' }
   | { do: 'pickMode'; mode: PickMode }
   | { do: 'move'; beats: number }
   | { do: 'shiftPitch'; semitones: number }
@@ -33,6 +33,8 @@ export type ModelCommand =
 export type ViewCommand =
   | { do: 'togglePlayback' | 'playPitch' | 'save' | 'find' | 'openNoteMenu' | 'askSelectAll' }
   | { do: 'toggleMic' | 'toggleMicTrail' | 'toggleVocalTrace' | 'toggleVocalTraceLines' | 'toggleMidi' | 'toggleMetronome' }
+  /** "Around": what is selected, with a little before and after it. "Whole": the whole song on the screen, and back. */
+  | { do: 'playAround' | 'zoomWhole' | 'zoomIn' | 'zoomOut' }
   | { do: 'seek'; seconds: number }
   /** The playhead by whole beats. */
   | { do: 'step'; beats: number }
@@ -104,6 +106,10 @@ export const KEY_MAP: readonly KeyBinding[] = [
   { keys: ['K'], command: { do: 'shuttle', direction: 0 }, playing: 'too', group: 'playback' },
   { keys: ['L'], command: { do: 'shuttle', direction: 1 }, playing: 'too', group: 'playback' },
   { keys: ['R', 'Mod+/'], command: { do: 'toggleLoop' }, playing: 'too', group: 'playback' },
+  { keys: ['I'], command: { do: 'markIn' }, playing: 'too', group: 'playback' },
+  { keys: ['O'], command: { do: 'markOut' }, playing: 'too', group: 'playback' },
+  { keys: ['Alt+X'], command: { do: 'clearLoop' }, playing: 'too', group: 'playback' },
+  { keys: ['/'], command: { do: 'playAround' }, playing: 'too', group: 'playback' },
   { keys: ['T'], command: { do: 'toggleMic' }, playing: 'too', group: 'playback' },
   { keys: ['Shift+T'], command: { do: 'toggleMicTrail' }, playing: 'too', group: 'playback' },
   { keys: ['V'], command: { do: 'toggleVocalTrace' }, playing: 'too', group: 'playback' },
@@ -121,6 +127,9 @@ export const KEY_MAP: readonly KeyBinding[] = [
   { keys: ['Shift+Period'], command: { do: 'goToPlace', direction: 1, all: true }, playing: 'too', group: 'navigation' },
   { keys: ['Y'], command: { do: 'selectAtPlayhead' }, playing: 'too', group: 'navigation' },
   { keys: ['Mod+F'], command: { do: 'find' }, playing: 'too', group: 'navigation' },
+  { keys: ['Shift+Z'], command: { do: 'zoomWhole' }, playing: 'too', group: 'navigation' },
+  { keys: ['Mod+=', 'Mod++', 'Mod+Shift++'], command: { do: 'zoomIn' }, playing: 'too', group: 'navigation' },
+  { keys: ['Mod+-'], command: { do: 'zoomOut' }, playing: 'too', group: 'navigation' },
   ...arrows('', d => ({ do: 'step', beats: d }), { with: ['none'], group: 'navigation' }),
   ...arrows('Shift+', d => ({ do: 'seek', seconds: d }), { with: ['none'], group: 'navigation' }),
 
@@ -215,7 +224,9 @@ const BY_CODE = /^(Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Escape|Delete|Backs
 
 /** "Mod+Shift+Z". */
 export function keyName({ key, code, ctrlKey, metaKey, altKey, shiftKey }: KeyPress): string {
-  const name = BY_CODE.test(code) ? code : key.length === 1 ? key.toUpperCase() : key;
+  // With ⌥ a Mac types a sign in place of the letter
+  const signed = altKey && /^Key[A-Z]$/.test(code) && !/^[a-z]$/i.test(key);
+  const name = BY_CODE.test(code) ? code : signed ? code.slice(3) : key.length === 1 ? key.toUpperCase() : key;
   return `${ctrlKey || metaKey ? 'Mod+' : ''}${altKey ? 'Alt+' : ''}${shiftKey ? 'Shift+' : ''}${name}`;
 }
 
@@ -271,6 +282,8 @@ export function runKey(state: EditorState, command: KeyCommand, context: KeyCont
     case 'switchSinger': return setActiveSinger(state, other(state.activeSinger));
     case 'toggleLoop': return toggleLoop(state, playheadBeat, visible);
     case 'clearLoop': return clearLoop(state);
+    case 'markIn': return markRange(state, 'in', playheadBeat);
+    case 'markOut': return markRange(state, 'out', playheadBeat);
     case 'escape': return escape(state);
     case 'delete': return deleteSelected(state);
     case 'pickMode': return togglePick(state, command.mode);

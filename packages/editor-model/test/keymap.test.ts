@@ -41,7 +41,7 @@ test('key names', () => {
 
 test('every key is written as keyName gives it, and no binding is hidden by one before it', () => {
   const selections = { none: solo, note, notes, break: line, flag, cleanup: range };
-  const names = /^(Mod\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Escape|Delete|Backspace|Comma|Period|\/)$/;
+  const names = /^(Mod\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Escape|Delete|Backspace|Comma|Period|[/=+-])$/;
   for (const binding of KEY_MAP) {
     for (const keys of binding.keys) {
       assert.match(keys, names);
@@ -93,6 +93,7 @@ test('while the song plays nothing is edited', () => {
   const allowed = [
     'Space', 'J', 'K', 'L', 'R', 'Mod+/', 'M', 'T', 'Shift+T', 'V', 'Shift+V', 'Y', 'Comma', 'Period', 'Shift+Comma', 'Shift+Period', 'Mod+F', 'Mod+S',
     'Escape', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'A', 'B', 'N',
+    'I', 'O', 'Alt+X', '/', 'Shift+Z', 'Mod+=', 'Mod++', 'Mod+Shift++', 'Mod+-',
   ];
   const all = new Set(KEY_MAP.filter(b => !b.place).flatMap(b => b.keys));
   assert.deepEqual([...all].filter(keys => command(note, keys, true)).sort(), allowed.sort());
@@ -155,6 +156,13 @@ describe('running them', () => {
     assert.equal(press(duet, 'D').activeSinger, 2);
     assert.equal(command(solo, 'D'), null);
     assert.deepEqual(selected(press(solo, 'Y')), [0]);
+  });
+
+  test('I and O mark at the playhead, Alt+X clears, also what a Mac types for it', () => {
+    const marked = press(press(solo, 'I', { playheadBeat: 20 }), 'O', { playheadBeat: 40 });
+    assert.deepEqual(marked.range, { inBeat: 20, outBeat: 40 });
+    assert.equal(press(marked, 'Alt+X').range, null);
+    assert.equal(keyName({ key: '≈', code: 'KeyX', ctrlKey: false, metaKey: false, altKey: true, shiftKey: false }), 'Alt+X');
   });
 
   test('loop, picking, grid alignment', () => {
