@@ -41,13 +41,20 @@ export type ViewCommand =
   /** To the place `nextPlace` gives. */
   | { do: 'goToPlace'; direction: Direction; all: boolean }
   | { do: 'nextMatch'; direction: Direction }
+  /** What a press on a note does: `blade` splits it there. */
+  | { do: 'useTool'; tool: EditTool }
+  | { do: 'toggleSnapping' | 'writeLyric' }
+  /** In the field on a note: to the next or previous syllable. */
+  | { do: 'goToLyric'; direction: Direction }
   | { do: 'tap' | 'stopRecording' | 'rearmRecording' | 'apply' | 'close' };
+
+export type EditTool = 'select' | 'blade';
 
 export type KeyCommand = ModelCommand | ViewCommand;
 
 /** Where keys have a meaning of their own: the canvas, or a window that has the keyboard. */
 export type KeyPlace =
-  | 'editor' | 'tapper' | 'find' | 'noteMenuText' | 'selectAll' | 'vibrato' | 'recordingPreroll' | 'recording';
+  | 'editor' | 'tapper' | 'find' | 'noteMenuText' | 'lyric' | 'selectAll' | 'vibrato' | 'recordingPreroll' | 'recording';
 
 /** What is selected. `note`: exactly one. */
 export type KeySelection = 'cleanup' | 'flag' | 'break' | 'note' | 'notes' | 'none';
@@ -144,7 +151,8 @@ export const KEY_MAP: readonly KeyBinding[] = [
   { keys: ['G'], command: { do: 'merge', direction: 1 }, with: NOTES, group: 'editing' },
   { keys: ['Shift+G'], command: { do: 'merge', direction: -1 }, with: NOTES, group: 'editing' },
   { keys: ['P', 'Shift+P'], command: { do: 'playPitch' }, with: NOTES, group: 'editing' },
-  { keys: ['N'], command: { do: 'newNote' }, group: 'editing' },
+  { keys: ['Enter'], command: { do: 'writeLyric' }, with: NOTES, group: 'editing' },
+  { keys: ['Shift+N'], command: { do: 'newNote' }, group: 'editing' },
   { keys: ['M'], command: { do: 'addFlag' }, playing: 'too', group: 'editing' },
 
   // Cleanup ranges
@@ -161,6 +169,11 @@ export const KEY_MAP: readonly KeyBinding[] = [
   { keys: ['Mod+Shift+Z'], command: { do: 'redo' }, group: 'clipboard' },
   { keys: ['Mod+S'], command: { do: 'save' }, playing: 'too', group: 'clipboard' },
 
+  // What the pointer does
+  { keys: ['A'], command: { do: 'useTool', tool: 'select' }, playing: 'too', group: 'tools' },
+  { keys: ['B'], command: { do: 'useTool', tool: 'blade' }, playing: 'too', group: 'tools' },
+  { keys: ['N'], command: { do: 'toggleSnapping' }, playing: 'too', group: 'tools' },
+
   // Picking on the canvas
   { keys: ['Mod+G'], command: { do: 'pickMode', mode: 'gap' }, group: 'tools' },
   { keys: ['Mod+E'], command: { do: 'pickMode', mode: 'end' }, group: 'tools' },
@@ -173,6 +186,10 @@ export const KEY_MAP: readonly KeyBinding[] = [
   inWindow('find', ['Shift+Enter'], { do: 'nextMatch', direction: -1 }),
   inWindow('find', ['Escape'], { do: 'close' }),
   inWindow('noteMenuText', ['Enter', 'Escape'], { do: 'close' }),
+  inWindow('lyric', ['Enter'], { do: 'apply' }),
+  inWindow('lyric', ['Tab'], { do: 'goToLyric', direction: 1 }),
+  inWindow('lyric', ['Shift+Tab'], { do: 'goToLyric', direction: -1 }),
+  inWindow('lyric', ['Escape'], { do: 'close' }),
   inWindow('selectAll', ['Enter'], { do: 'apply' }),
   inWindow('selectAll', ['Escape'], { do: 'close' }),
   inWindow('vibrato', ['Escape'], { do: 'close' }),

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { chartProblems } from '@uk/chart';
 import {
-  deleteNotes, endTyping, fixSpaces, insertBreak, insertNote, mergeNote, mergePartner, moveBoundary, moveBreak, moveNotes,
-  noteFromTrace, noteTypeOf, nudgeBreak, replaceRange, resizeNote, secondsOf, setNoteType, setText, setWordEnd,
+  deleteNotes, endTyping, fixSpaces, insertBreak, insertNote, linkSingers, mergeNote, mergePartner, moveBoundary, moveBreak, moveNotes,
+  nextLyric, noteFromTrace, noteTypeOf, nudgeBreak, replaceRange, resizeNote, secondsOf, setActiveSinger, setLyric, setNoteType, setText, setWordEnd,
   splitByPitch, splitNote, touchingPair, undo,
 } from '../src/index.ts';
 import type { EditorState, NoteType } from '../src/index.ts';
@@ -247,6 +247,50 @@ describe('text', () => {
     assert.equal(show(setWordEnd(select(solo, 0), true))[0], ': 0 4 60 Hel_');
     assert.equal(show(setWordEnd(select(solo, 1), false))[1], ': 4 4 62 lo');
     unchanged(select(solo, 1), s => setWordEnd(s, true));
+  });
+});
+
+describe('writing on the notes', () => {
+  const line = open([': 0 2 60 Hel', ': 2 2 60 lo_', '- 5', ': 6 2 60 world', ': 8 2 62 ~', ': 10 2 60 ~_', ': 14 2 60 end_']);
+  const written = (state: EditorState, id: number, text: string) => show(setLyric(state, id, text));
+
+  test('a word ends where it ended; each note is one undo step', () => {
+    const state = setLyric(setLyric(line, 0, 'Hal'), 1, 'li');
+    assert.deepEqual([show(state).slice(0, 2), steps(state)], [[': 0 2 60 Hal', ': 2 2 60 li_'], 2]);
+    assert.deepEqual(show(undo(state)).slice(0, 2), [': 0 2 60 Hal', ': 2 2 60 lo_']);
+    for (const text of ['lo', 'lo ', ' lo\u200b']) unchanged(line, s => setLyric(s, 1, text));
+  });
+
+  test('a space typed at its end ends the word, behind the notes that hold it', () => {
+    assert.equal(written(line, 0, 'Oh ')[0], ': 0 2 60 Oh_');
+    unchanged(line, s => setLyric(s, 5, '~'));
+    const held = open([': 0 2 60 world', ': 2 2 62 ~', ': 4 2 60 ~', ': 6 2 60 end']);
+    const ended = setLyric(held, 0, 'word ');
+    assert.deepEqual([show(ended), steps(ended)], [[': 0 2 60 word', ': 2 2 62 ~', ': 4 2 60 ~_', ': 6 2 60 end'], 1]);
+  });
+
+  test('held notes stay when the syllable before them changes; nothing typed holds it', () => {
+    assert.deepEqual(written(line, 3, 'moon').slice(3, 6), [': 6 2 60 moon', ': 8 2 62 ~', ': 10 2 60 ~_']);
+    assert.equal(written(line, 1, ' ')[1], ': 2 2 60 ~_');
+  });
+
+  test('a space in front, as in old charts, stays there', () => {
+    assert.deepEqual(written(open([': 0 2 60 my', ': 2 2 60 _love']), 1, 'dog'), [': 0 2 60 my', ': 2 2 60 _dog']);
+  });
+
+  test('the next syllable: over line breaks and held notes, not past the ends', () => {
+    const next = (id: number, direction: 1 | -1) => nextLyric(line, id, direction)?.id ?? null;
+    assert.deepEqual([next(0, 1), next(1, 1), next(3, 1), next(6, 1), next(6, -1), next(4, -1), next(0, -1)], [1, 3, 6, null, 3, 3, null]);
+  });
+
+  test('in a duet along one singer and what both sing; whose a note is stays', () => {
+    const duet = linkSingers(select(open(['P1', ': 0 4 60 a', ': 8 4 60 c', 'P2', ': 4 4 72 b']), 0));
+    const ids = (state: EditorState) => state.chart.notes.map(n => n.id);
+    const [a, b, c] = ids(duet) as [number, number, number];
+    assert.equal(nextLyric(duet, a, 1)?.id, c);
+    assert.equal(nextLyric(setActiveSinger(duet, 2), a, 1)?.id, b);
+    assert.deepEqual(show(setLyric(duet, a, 'x')), show(duet).map((text, i) => (i ? text : text.replace(' a', ' x'))));
+    unchanged(duet, s => setLyric(s, b, 'not mine'));
   });
 });
 

@@ -92,7 +92,7 @@ describe('the arrows', () => {
 test('while the song plays nothing is edited', () => {
   const allowed = [
     'Space', 'J', 'K', 'L', 'R', 'Mod+/', 'M', 'T', 'Shift+T', 'V', 'Shift+V', 'Y', 'Comma', 'Period', 'Shift+Comma', 'Shift+Period', 'Mod+F', 'Mod+S',
-    'Escape', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight',
+    'Escape', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'A', 'B', 'N',
   ];
   const all = new Set(KEY_MAP.filter(b => !b.place).flatMap(b => b.keys));
   assert.deepEqual([...all].filter(keys => command(note, keys, true)).sort(), allowed.sort());
@@ -101,7 +101,8 @@ test('while the song plays nothing is edited', () => {
 
 test('windows have keys of their own', () => {
   assert.deepEqual(command(note, 'Enter', false, 'tapper'), { do: 'tap' });
-  assert.equal(command(note, 'Enter'), null);
+  assert.deepEqual([command(note, 'Enter'), command(solo, 'Enter')], [{ do: 'writeLyric' }, null]);
+  assert.deepEqual(command(note, 'Shift+Tab', false, 'lyric'), { do: 'goToLyric', direction: -1 });
   assert.equal(command(note, 'Delete', false, 'find'), null);
   assert.deepEqual(command(note, 'Escape', true, 'recording'), { do: 'rearmRecording' });
 });
@@ -131,9 +132,9 @@ describe('running them', () => {
     assert.equal(press(flagged, 'M', { playheadBeat: 5.8 }), flagged);
   });
 
-  test('N puts a note under the mouse', () => {
-    assert.ok(show(press(solo, 'N', { hover: { beat: 30.2, pitch: 65 } })).includes(': 30 4 65 word_'));
-    assert.equal(press(solo, 'N'), solo);
+  test('Shift+N puts a note under the mouse', () => {
+    assert.ok(show(press(solo, 'Shift+N', { hover: { beat: 30.2, pitch: 65 } })).includes(': 30 4 65 word_'));
+    assert.equal(press(solo, 'Shift+N'), solo);
   });
 
   test('flag, line break, cleanup range: the arrows go by grid lines', () => {

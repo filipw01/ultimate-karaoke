@@ -2,7 +2,7 @@
 import { cleanSyllable, isBreak, isDuetChart, isNote, keptOnReplace, sungBy } from '@uk/chart';
 import type { ChartBreak, ChartElement, ChartNote, NoteBody, PitchFrame, Singer } from '@uk/chart';
 import {
-  beatAt, byStart, clamp, commit, endOf, inOrder, isDuetSong, msAt, primaryNote, refuse, selectIds, selectedBreak,
+  beatAt, byStart, clamp, commit, endOf, inOrder, isDuetSong, isEditable, msAt, primaryNote, refuse, selectIds, selectedBreak,
   selectedNotes, songBeats,
 } from './state.ts';
 import type { EditorState } from './state.ts';
@@ -262,6 +262,49 @@ export function setWordEnd(state: EditorState, ends: boolean): EditorState {
   const syllable = ends ? `${note.syllable} ` : note.syllable.trimEnd();
   return commit(state, { notes: withChanges(state.chart.notes, new Map([[note.id, { syllable }]])) });
 }
+
+/** "~": the note goes on with the syllable before it. */
+export const isHeld = (note: ChartNote): boolean => /^~*$/.test(note.syllable.trim());
+
+/** What the user writes on a note: its text without the spaces around it, which say where words end. */
+export const lyricOf = (note: ChartNote): string => note.syllable.trim();
+
+/**
+ * The text written on one note, as one undo step. Where a word ended, it still ends. A space typed at the end ends it too, behind the
+ * notes that hold the syllable. Nothing typed: the note holds the syllable before it.
+ */
+export function setLyric(state: EditorState, id: number, text: string): EditorState {
+  const note = state.chart.notes.filter(isNote).find(n => n.id === id);
+  if (!note || !isEditable(state, note)) return state;
+  const typed = cleanSyllable(text);
+  const words = typed.trim() || '~';
+  const texts = new Map<number, { syllable: string }>();
+  const write = (n: ChartNote, syllable: string) => syllable !== n.syllable && texts.set(n.id, { syllable });
+  const [, before = '', after = ''] = /^(\s*).*?(\s*)$/.exec(note.syllable) ?? [];
+  const line = sungAlong(state);
+  let last = note;
+  for (const next of line.slice(line.findIndex(n => n.id === id) + 1)) {
+    if (!isHeld(next)) break;
+    last = next;
+  }
+  const ends = /\S $/.test(typed);
+  // An old chart can have all its spaces in front
+  write(note, `${before}${words}${after || (ends && last === note ? ' ' : '')}`);
+  if (ends && last !== note && !after && !last.syllable.endsWith(' ')) write(last, `${last.syllable} `);
+  return texts.size ? commit(state, { notes: withChanges(state.chart.notes, texts) }) : state;
+}
+
+/** The note with the next (1) or previous (-1) syllable of the same singer; notes that only hold one are passed over. */
+export function nextLyric(state: EditorState, id: number, direction: 1 | -1): ChartNote | null {
+  const line = sungAlong(state);
+  const from = line.findIndex(n => n.id === id);
+  if (from === -1) return null;
+  return (direction === 1 ? line.slice(from + 1).find(n => !isHeld(n)) : line.slice(0, from).findLast(n => !isHeld(n))) ?? null;
+}
+
+/** The notes of the singer who is edited, in song order. */
+const sungAlong = (state: EditorState): ChartNote[] =>
+  state.chart.notes.filter(isNote).filter(n => isEditable(state, n)).sort(byStart);
 
 /** The "Fix" button: a space before a syllable (the old style) goes behind the one before it. No word boundary is added
  * or lost. In a duet the syllable before is the same singer's. */
