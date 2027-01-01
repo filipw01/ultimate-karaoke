@@ -72,6 +72,11 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
     await page.js(`document.documentElement.toggleAttribute('data-sees-no-video', false)`);
   });
 
+  test('the cover and the background are equally high', async () => {
+    const [cover, background] = await page.js<number[]>(`[...document.querySelectorAll('.uke-pictures .uke-picture')].map(one => one.getBoundingClientRect().height)`);
+    assert.ok(cover! > 100 && Math.abs(cover! - background!) < 1, `${cover} and ${background}`);
+  });
+
   test('a jump comes once, when the knob is let go', async () => {
     await page.click(VIDEO + named('Preview'));
     await page.js('test.video.loaded(100)');

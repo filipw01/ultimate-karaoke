@@ -13,7 +13,7 @@ export function FilesWindow() {
   const [previewed, setPreviewed] = createSignal<Previewed | null>(null);
   return (
     <Dialog
-      title={t('editor.files')} close={() => session.openWindow(null)}
+      title={t('editor.files')} class="uke-song-files" close={() => session.openWindow(null)}
       above={(
         <Show when={videoPreview && previewed()} keyed>
           {video => (
@@ -35,7 +35,7 @@ export function FilesWindow() {
             </p>
             <Show when={files().output.saving}><p class="small muted" role="status">{t('editor.folder_saving')}</p></Show>
             <Video files={files()} previewed={previewed()} preview={video => setPreviewed(() => video)} />
-            <div class="uke-two">
+            <div class="uke-pictures">
               <Artwork picture="cover" width={480} height={480} name={t('editor.cover')} />
               <Artwork picture="background" width={1920} height={1080} name={t('editor.background')} />
             </div>
@@ -74,7 +74,7 @@ function Video(props: { files: SongFiles; previewed: Previewed | null; preview: 
     );
   };
   return (
-    <section class="uke-form">
+    <section class="uke-form uke-section">
       <div class="setting">
         <span>{t('editor.video_include')}</span>
         <button
@@ -95,7 +95,7 @@ function Video(props: { files: SongFiles; previewed: Previewed | null; preview: 
           <PreviewButton id={youTubeId(url())} title="" />
         </div>
         <form
-          class="uke-inline"
+          class="uke-lookup"
           onSubmit={event => {
             event.preventDefault();
             if (query().trim()) void session.song.searchVideos(query()).then(videos => videos && setFound(() => videos));
@@ -140,7 +140,7 @@ function Video(props: { files: SongFiles; previewed: Previewed | null; preview: 
       </Show>
       <div class="uke-actions">
         <button
-          type="button" class="button" disabled={state().busy || !changed() || !Number.isFinite(gapSec())}
+          type="button" class="button go" disabled={state().busy || !changed() || !Number.isFinite(gapSec())}
           onClick={() => void session.song.saveVideo({ include: include(), url: url(), gapSec: gapSec() })}
         >
           {t('editor.save')}
@@ -197,7 +197,7 @@ function Artwork(props: { picture: Picture; name: string; width: number; height:
     </label>
   );
   return (
-    <section class="uke-form">
+    <section class="uke-form uke-section">
       <span class="label">{props.name}</span>
       <Show
         when={image()}

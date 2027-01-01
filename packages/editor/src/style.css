@@ -676,15 +676,19 @@
 /* ──── Windows ──── */
 
 .uke-dialog {
-  width: 480px;
+  width: 32em;
 }
 
 .uke-dialog.uke-narrow {
-  width: 380px;
+  width: 26em;
+}
+
+.uke-dialog.uke-song-files {
+  width: 46em;
 }
 
 .uke-dialog.uke-wide {
-  width: min(1040px, calc(100vw - 80px));
+  width: min(70em, calc(100vw - 80px));
 }
 
 .uke-dialog-body {
@@ -799,6 +803,43 @@ html:not([data-sees-no-video]) .uke-video.open {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+}
+
+/* A square and a 16:9 picture, equally high */
+.uke-pictures {
+  display: grid;
+  /* 1 : 16/9 of what the gap and the sections' own padding leave */
+  grid-template-columns: calc((100% - .8em - 4em) / 2.778 + 2em) minmax(0, 1fr);
+  gap: .8em;
+}
+
+.uke-section {
+  padding: .9em 1em;
+  border-radius: .9em;
+  background: light-dark(#26215109, #ffffff09);
+}
+
+/* The field and its button are one thing */
+.uke-lookup {
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  padding: .3em .3em .3em .9em;
+  border: 1px solid var(--outline-variant);
+  border-radius: 9em;
+  background: var(--surface);
+}
+
+.uke-lookup:focus-within {
+  border-color: var(--primary);
+}
+
+.uke-dialog .uke-lookup input.text {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .uke-inline,
@@ -1117,3 +1158,57 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-switch-voice button { display: inline-flex; align-items: center; max-width: 18em; }
 .uke-switch-voice .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .uke-switch-voice .uke-dot { flex: none; }
+
+/* The editor's windows look like the Workshop's others (`ukc-dialog` of @uk/creator-panels). */
+.uke-dialog {
+  --surface-container-low: light-dark(#fff, #19162e);
+  --surface-container: light-dark(#ebe9fa, #26213d);
+  --outline-variant: light-dark(#20194924, #ffffff20);
+  --surface: light-dark(#fff, #0d0b1a);
+  --surface-container-high: light-dark(#1a173017, #ffffff1c);
+  --on-surface: light-dark(#1a1730, #fff);
+  --on-surface-variant: light-dark(#1a1730c2, #ffffffc2);
+  --hover: light-dark(#1a17300d, #ffffff12);
+  --error: light-dark(#b3203a, #ff8f9a);
+  --selected: light-dark(#211c4521, #ffffff2e);
+  --primary: light-dark(#334fc1, #93caff);
+  --go: light-dark(#08704e, #3ddc97);
+  --radius-sm: .55em;
+  --radius-md: .9em;
+  --text-xs: .86em;
+  --text-sm: .9em;
+  --text-base: 1em;
+  --text-xl: 1.2em;
+  border-radius: 1.15em;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  font: 400 clamp(13px,1.06vw,18px)/1.35 var(--font-sans,system-ui);
+}
+.uke-dialog::backdrop { background: #09071caa; }
+.uke-dialog, .uke-dialog * { scrollbar-width: thin; scrollbar-color: light-dark(#1a173040,#ffffff40) transparent; }
+.uke-dialog .button {
+  height: auto;
+  min-height: 2.15em;
+  padding: .4em 1.1em;
+  border: 0;
+  border-radius: 9em;
+  background: light-dark(#211c4510,#ffffff14);
+  box-shadow: none;
+  color: inherit;
+  font-size: .9em;
+  font-weight: 700;
+  white-space: normal;
+}
+.uke-dialog .button:hover:not(:disabled) { background: light-dark(#211c4522,#ffffff26); }
+.uke-dialog .button.plain:not(:hover) { background: none; }
+.uke-dialog .button:is(.on,.go) { background: light-dark(#25203f,#fff); color: light-dark(#fff,#17142b); }
+.uke-dialog .button:is(.on,.go):hover:not(:disabled) { background: light-dark(#3a3359,#e4e0f5); }
+.uke-dialog .button.stop { color: var(--error); }
+.uke-dialog :is(input,textarea).text, .uke-dialog .uke-choice { border-radius: .65em; background: var(--surface); }
+.uke-dialog .uke-tool { border-radius: 9em; }
+.uk-editor .uke-dialog .uke-tap { min-height: 4em; border-radius: .7em; font-size: 1.5em; }
+.uke-dialog .segments button { border-radius: 9em; }
+.uke-dialog .uke-entry { padding: .35em .5em; border-radius: .7em; }
+.uke-dialog .uke-entry:hover { background: var(--hover); }
+.uk-editor .uke-dialog :is(.uke-number,.uke-choice) { height: 2.3em; font-size: 1em; }
+.uke-dialog .uke-check input { width: 1.1em; height: 1.1em; margin: 0; }
