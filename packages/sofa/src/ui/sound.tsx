@@ -50,14 +50,15 @@ export function Sound(props: SoundProps) {
           </div>
         </Box>
         <Box title={t('sound.latency')}>
+          <Slider
+            name={t('sound.latency')} scale={LATENCY} value={latency.value()} onInput={latency.set}
+            marks={[
+              { value: 0, label: '0' }, { value: 15, label: t('sound.scale.cable') }, { value: 100, label: t('sound.scale.tv') },
+              { value: 225, label: t('sound.scale.bluetooth') }, { value: LATENCY.max, label: LATENCY.text(LATENCY.max) },
+            ]}
+          />
           <div class="uks-line">
-            <Slider
-              name={t('sound.latency')} scale={LATENCY} value={latency.value()} onInput={latency.set}
-              marks={[
-                { value: 0, label: '0' }, { value: 15, label: t('sound.scale.cable') }, { value: 100, label: t('sound.scale.tv') },
-                { value: 225, label: t('sound.scale.bluetooth') }, { value: LATENCY.max, label: LATENCY.text(LATENCY.max) },
-              ]}
-            />
+            <p class="uks-note">{t('sound.sync_note')}</p>
             <Button
               kind={props.view.syncTestRuns ? 'yellow' : undefined} disabled={!props.view.syncTestRuns && props.view.syncTestBlocked !== null} tip={props.view.syncTestBlocked ?? undefined}
               onClick={() => run(() => (props.view.syncTestRuns ? props.host.stopSyncTest() : props.host.startSyncTest()))}
@@ -65,7 +66,6 @@ export function Sound(props: SoundProps) {
               {t(props.view.syncTestRuns ? 'sound.stop_sync' : 'sound.test_sync')}
             </Button>
           </div>
-          <p class="uks-note">{t('sound.sync_note')}</p>
           <p class="uks-line wrap">
             <span class="uks-keep">{t('sound.hold_picture')}</span>
             <Toggle name={t('sound.hold_picture')} on={props.view.holdPicture} change={on => run(() => props.host.setHoldPicture(on))} />
