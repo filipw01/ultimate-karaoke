@@ -4,8 +4,8 @@ import {
   addCleanup, addFlag, insertBreak, moveNotes, scrollRange, setBpm, setGap, undo,
 } from '@uk/editor-model';
 import {
-  beatToX, createViewport, follow, formatTime, middleBeat, noteHeight, pitchName, pitchToY, rowHeight, rulerStep, scrollAtEdge,
-  scrollBy, scrollTo, settle, showBeat, showPlayhead, showSelection, stepOf, visibleBeats, xToBeat, yToPitch, zoomTo,
+  beatToX, createViewport, follow, formatRuler, formatTime, isWhole, middleBeat, noteHeight, pitchName, pitchToY, rowHeight, rulerStep, scrollAtEdge,
+  scrollBy, scrollTo, settle, showBeat, showPlayhead, showSelection, showSpan, showWhole, sliderOf, stepOf, visibleBeats, xToBeat, yToPitch, wholeZoom, zoomOfSlider, zoomTo,
 } from '../src/index.ts';
 import type { Viewport } from '../src/index.ts';
 import { open, select, stageOf, yOf } from './helpers.ts';
@@ -67,8 +67,31 @@ describe('zooming', () => {
     for (const zoom of [8, 11, 80]) assert.equal(middleBeat(zoomTo(middle, zoom, range)), 150);
   });
 
-  test('between 0.5 and 100 pixels a beat, and not beyond the song', () => {
-    assert.deepEqual([0, 999].map(zoom => zoomTo(middle, zoom, range).zoom), [0.5, 100]);
+  test('the whole song', () => {
+    const whole = showWhole(middle, range);
+    assert.deepEqual([visibleBeats(whole).from, Math.round(visibleBeats(whole).to)], [-22, 380]);
+    assert.deepEqual([isWhole(whole, range), isWhole(middle, range)], [true, false]);
+    assert.equal(follow(whole, 300, 'steady', range), whole, 'it stands still while the song plays');
+  });
+
+  test('a part over the whole width, with a little beside it', () => {
+    const line = showSpan(view, { from: 100, to: 140 }, range);
+    assert.deepEqual([beatToX(line, 100), beatToX(line, 140)].map(Math.round), [32, 968]);
+    assert.equal(showSpan(view, { from: 100, to: 101 }, range).zoom, 100);
+    assert.equal(isWhole(showSpan(view, { from: -22, to: 380 }, range), range), true);
+  });
+
+  test('the slider goes from the whole song to the closest, every step as much as the one before', () => {
+    assert.deepEqual([0, 1].map(place => zoomOfSlider(view, place, range)), [wholeZoom(view, range), 100]);
+    for (const place of [0, 0.3, 1]) {
+      assert.ok(Math.abs(sliderOf({ ...view, zoom: zoomOfSlider(view, place, range) }, range) - place) < 1e-9);
+    }
+    const [a, b, c] = [0.2, 0.4, 0.6].map(place => zoomOfSlider(view, place, range));
+    assert.ok(Math.abs(b! / a! - c! / b!) < 1e-9);
+  });
+
+  test('no further than the whole song, no closer than 100 pixels a beat', () => {
+    assert.deepEqual([0, 999].map(zoom => zoomTo(middle, zoom, range).zoom), [1000 / 402, 100]);
     assert.equal(zoomTo(middle, 10, range), middle);
     assert.equal(zoomTo({ ...view, scrollX: -220 }, 5, range).scrollX, -110);
   });
@@ -133,7 +156,8 @@ describe('after a command', () => {
 describe('labels', () => {
   test('of the ruler', () => {
     assert.deepEqual([0, 61.5, 600, -0.25].map(formatTime), ['0:00.000', '1:01.500', '10:00.000', '-0:00.250']);
-    assert.deepEqual([3, 1, 0.5, 0.2, 0.05].map(zoom => rulerStep(300, zoom)), [1, 5, 10, 30, 60]);
+    assert.deepEqual([40, 10, 3, 1, 0.5, 0.2, 0.05].map(zoom => rulerStep(300, zoom)), [0.1, 0.5, 1, 5, 10, 30, 60]);
+    assert.deepEqual([formatRuler(61.5, 0.5), formatRuler(61, 1)], ['1:01.5', '1:01']);
   });
 
   test('of a pitch', () => {

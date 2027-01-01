@@ -88,6 +88,7 @@ export class FakeContext {
   };
   fill() { this.#paint('fill', this.#rounded, this.#path); }
   stroke() { this.#paint('stroke', this.#rounded, this.#path); }
+  clearRect() { this.painted = []; }
   fillRect(...args: number[]) { this.#paint('fillRect', args); }
   strokeRect(...args: number[]) { this.#paint('strokeRect', args); }
   fillText(...args: (number | string)[]) { this.#paint('fillText', args); }

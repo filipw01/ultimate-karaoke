@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  addFlag, cut, insertNote, moveNotes, pickDownbeat, setActiveSinger, setDoubts, setEnd, setLoop, setSong, setStart, toggleAlign, togglePick,
+  addFlag, cut, insertNote, markRange, moveNotes, pickDownbeat, setActiveSinger, setDoubts, setEnd, setLoop, setSong, setStart, toggleAlign, togglePick,
 } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
 import { DEFAULT_THEME as theme, WORKSHOP_SIZES, hitAt, menuTargetAt, notesBottom, arrange, arrangedFor, drawFrame, pointerDown, pointerMove } from '../src/index.ts';
@@ -84,6 +84,14 @@ describe('notes', () => {
     assert.deepEqual(uprights(canvas, theme.lineBreakSelected), [250]);
     assert.ok(canvas.texts().includes('break @25'));
   });
+
+  test('with the whole song on the screen, line breaks are thin lines and leave the notes to be seen', () => {
+    const paint = (editor: EditorState) => drawn(editor, {}, { zoom: 0.5 }).in(theme.lineBreak);
+    assert.deepEqual(paint(song).map(p => [p.call, p.width, p.dash.length, p.alpha < 0.5]), [['stroke', 1, 0, true]], 'no diamond');
+    const dots = (zoom: number) => drawn(song, {}, { zoom }).in(theme.joined).filter(p => p.path.length === 1).length;
+    assert.ok(dots(10) > 0);
+    assert.equal(dots(0.5), 0);
+  });
 });
 
 describe('a duet', () => {
@@ -139,9 +147,10 @@ describe('the grid', () => {
   });
 
   test('the ruler', () => {
-    assert.deepEqual(drawn(song, {}, { width: 350 }).texts().filter(text => text.includes(':')), ['0:01.000', '0:02.000']);
-    const start = drawn(song, {}, { scrollX: -220, width: 221 }).texts();
-    assert.deepEqual(start.filter(text => text.includes(':')), ['0:00.000', '0:01.000'], 'nothing before the song');
+    assert.deepEqual(drawn(song, {}, { width: 350, zoom: 5 }).texts().filter(text => text.includes(':')), ['0:01', '0:02', '0:03', '0:04']);
+    const start = drawn(song, {}, { scrollX: -110, width: 111, zoom: 5 }).texts();
+    assert.deepEqual(start.filter(text => text.includes(':')), ['0:00', '0:01'], 'nothing before the song');
+    assert.deepEqual(drawn(song, {}, { width: 199 }).texts().filter(text => text.includes(':')), ['0:01.0', '0:01.5'], 'closer up more of them');
   });
 });
 
@@ -158,20 +167,45 @@ describe('markers', () => {
     assert.deepEqual([uprights(canvas, theme.start), uprights(canvas, theme.startWrong)], [[], [80]]);
   });
 
-  test('the loop, with a handle at the top and on the ruler of each end', () => {
+  test('far out only as many lines as can be told apart', () => {
+    const [measure, beat, half] = [theme.grid.measure, theme.grid.beat, theme.grid.half].map(color => uprights(drawn(song, {}, { zoom: 0.3 }), color).filter(x => x > 0));
+    assert.deepEqual([beat, half], [[], []]);
+    assert.ok(measure!.length > 10 && measure!.every((x, i) => !i || x - measure![i - 1]! >= 16));
+  });
+
+  test('the range: a bar on the ruler with a bracket at each end; the loop in its own colour', () => {
     const canvas = drawn(setLoop(song, 60, 80));
     const color = theme.loop.line;
     assert.deepEqual(uprights(canvas, color), [600, 800]);
-    assert.deepEqual(canvas.in(color).filter(p => p.call === 'fillRect').map(p => p.args), [[600, 0, 200, 474], [600, 474, 200, 22]]);
-    assert.equal(canvas.in(color).filter(p => p.call === 'fill').length, 4);
+    assert.deepEqual(canvas.in(color).filter(p => p.call === 'fillRect').map(p => p.args),
+      [[600, 74, 200, 400], [600, 493, 200, 3], [600, 482, 3, 14], [600, 482, 8, 3], [797, 482, 3, 14], [792, 482, 8, 3]]);
+    const marked = drawn(markRange(song, 'in', 60));
+    assert.equal(marked.in(color).length, 0);
+    assert.deepEqual(marked.in(theme.loop.off).map(p => p.args).slice(1), [[600, 493, 400, 3], [600, 482, 3, 14], [600, 482, 8, 3]], 'an open end has no bracket');
     assert.equal(drawn(setLoop(song, 200, 220)).in(color).length, 0);
   });
 
-  test('the playhead; only with handles while nothing plays', () => {
-    const still = drawn(song);
-    assert.deepEqual([uprights(still, theme.playhead.paused).slice(0, 1), still.in(theme.playhead.paused).length], [[960], 3]);
-    assert.equal(drawn(song, playing).in(theme.playhead.playing).length, 1);
-    assert.equal(drawn(song, { playheadMs: 9000 }).in(theme.playhead.paused).length, 0);
+  test('the playhead with its handle; while it is dragged its time in a bubble that stays on the screen', () => {
+    const { line, text } = theme.playhead;
+    for (const canvas of [drawn(song), drawn(song, playing)]) {
+      assert.deepEqual([uprights(canvas, line), canvas.in(line).map(p => p.call)], [[960], ['stroke', 'fill']]);
+      assert.equal(canvas.in(text).filter(p => `${p.args[0]}`.includes(':')).length, 0);
+    }
+    assert.equal(drawn(song, { playheadMs: 9000 }).in(line).length, 0);
+    const held = pointerDown(stageOf(song), paused, at(960, 200)).stage;
+    const bubble = draw(held);
+    assert.ok(bubble.in(text).some(p => p.args[0] === '0:05.800'));
+    const box = bubble.in(line).find(p => p.call === 'fill')!.args as number[];
+    assert.ok(box[0]! + box[2]! <= 1000 && box[0]! > 900, box.join());
+  });
+
+  test('a faint line under the mouse, but not while something is dragged or picked', () => {
+    const { hover } = theme.playhead;
+    const over = (stage: Stage) => uprights(draw(stage), hover);
+    const stage = { ...stageOf(song), pointer: { x: 333, y: 200 } };
+    assert.deepEqual([over(stage), over(stageOf(song))], [[333.5], []]);
+    assert.deepEqual(over({ ...stage, editor: togglePick(song, 'gap') }), []);
+    assert.deepEqual(over(pointerDown(stageOf(song), paused, at(960, 200)).stage), []);
   });
 
   test('the downbeat markers, while they can be dragged, where they are dragged to', () => {

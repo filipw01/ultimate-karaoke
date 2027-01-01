@@ -10,8 +10,7 @@
   button[aria-pressed=true] { background: #1d3a52; border-color: #90c8ff; }
   #roll { flex: 1; min-height: 300px; position: relative; }
   #roll canvas { position: absolute; inset: 0; touch-action: none; }
-  #bar { height: 30px; position: relative; background: #1a1a1a; touch-action: none; }
-  #bar i { position: absolute; }
+  #bar { display: block; width: 100%; height: 42px; background: #1a1a1a; touch-action: none; }
   footer { padding: 6px 12px; min-height: 3em; color: #c8c8c8; white-space: pre-line; }
 </style>
 <header>
@@ -22,7 +21,7 @@
   <label>Waveform <input id="waveform" type="range"></label>
 </header>
 <div id="roll"><canvas></canvas></div>
-<div id="bar"></div>
+<canvas id="bar"></canvas>
 <footer><div id="told"></div><div>No sound: the playhead, the waveform and the voice are made up. Drag notes and their edges, Ctrl+click, Ctrl+drag for a box, Shift+drag on
 the ruler for a loop, Ctrl+wheel to zoom, right-click for what a menu would be for. Keys as in the editor: N, S, J, Delete, Ctrl+Z, Ctrl+B, L …</div></footer>
 <script type="importmap">/* modules */</script>

@@ -44,9 +44,9 @@ export interface Viewport {
 
 export const DEFAULT_SIZES: Sizes = { markers: 14, ruler: 22, margin: 20, note: { min: 9, max: 16 } };
 export const WORKSHOP_SIZES: Sizes = { ...DEFAULT_SIZES, workshopLyrics: 24 };
-export const ZOOM = { min: 0.5, max: 100, start: 20 } as const;
-/** The zoom slider covers less, so it can be set finely. */
-export const ZOOM_SLIDER = { min: 5, max: 60, step: 0.5 } as const;
+/** Pixels a beat. Nobody zooms out further than the whole song (`wholeZoom`); `min` only keeps the numbers sane. `close`: to work on single
+ * beats. */
+export const ZOOM = { min: 0.01, max: 100, start: 20, close: 40 } as const;
 export const WAVEFORM = { min: 40, max: 240, step: 10, start: 60 } as const;
 
 /** The song's start on a canvas. */
@@ -125,9 +125,33 @@ export function showBeat(view: Viewport, beat: number, range: Beats, padding = 5
   return x < padding ? scrollBy(view, x - padding, range) : x > right ? scrollBy(view, x - right, range) : view;
 }
 
-/** Another zoom; what is at `x` stays there. Without `x` the middle stays, and with it the handle of the bottom bar. */
+/** The zoom that shows the whole song. */
+export const wholeZoom = ({ width }: Viewport, range: Beats): number => clamp(width / Math.max(1, range.to - range.from), ZOOM.min, ZOOM.max);
+export const isWhole = (view: Viewport, range: Beats): boolean => view.zoom <= wholeZoom(view, range) * 1.001;
+
+/** The whole song. */
+export const showWhole = (view: Viewport, range: Beats): Viewport => scrollTo({ ...view, zoom: wholeZoom(view, range) }, -Infinity, range);
+
+/** From one beat to another over the whole width, with `margin` pixels free on both sides. */
+export function showSpan(view: Viewport, { from, to }: Beats, range: Beats, margin = 32): Viewport {
+  const room = Math.max(1, view.width - 2 * margin);
+  const zoom = clamp(room / Math.max(1, to - from), wholeZoom(view, range), ZOOM.max);
+  return centerOn({ ...view, zoom }, (from + to) / 2, range);
+}
+
+/** The zoom slider, 0 to 1: every step multiplies, so far out and close up can be set equally well. */
+export const sliderOf = (view: Viewport, range: Beats): number => {
+  const least = wholeZoom(view, range);
+  return least < ZOOM.max ? clamp(Math.log(view.zoom / least) / Math.log(ZOOM.max / least), 0, 1) : 0;
+};
+export const zoomOfSlider = (view: Viewport, place: number, range: Beats): number => {
+  const least = wholeZoom(view, range);
+  return least * (ZOOM.max / least) ** clamp(place, 0, 1);
+};
+
+/** Another zoom; what is at `x` stays there. Without `x` the middle stays. */
 export function zoomTo(view: Viewport, zoom: number, range: Beats, x = view.width / 2): Viewport {
-  const to = clamp(zoom, ZOOM.min, ZOOM.max);
+  const to = clamp(zoom, wholeZoom(view, range), ZOOM.max);
   return to === view.zoom ? view : scrollTo({ ...view, zoom: to }, xToBeat(view, x) * to - x, range);
 }
 
@@ -140,10 +164,10 @@ export function scrollAtEdge(view: Viewport, x: number, range: Beats): Viewport 
 /** How the view goes along while the song plays: a page at a time, or with the playhead at 30% of the width. */
 export type FollowMode = 'page' | 'steady';
 
-/** The view for a playhead that moves. It may go past the song's end. Inside the loop it stays on the loop. */
+/** The view for a playhead that moves. It may go past the song's end, but not while the whole song is seen. Inside the loop it stays on the loop. */
 export function follow(view: Viewport, playheadBeat: number, mode: FollowMode, range: Beats, loop: Loop | null = null): Viewport {
   const x = beatToX(view, playheadBeat);
-  if (mode === 'page' && x >= 0 && x < view.width) return view;
+  if (isWhole(view, range) || (mode === 'page' && x >= 0 && x < view.width)) return view;
   const head = playheadBeat * view.zoom;
   const inLoop = loop !== null && playheadBeat >= loop.startBeat && playheadBeat <= loop.endBeat;
   const first = Math.max(range.from * view.zoom, inLoop ? loop.startBeat * view.zoom : -Infinity);
@@ -200,7 +224,7 @@ export function showSelection(view: Viewport, editor: EditorState, end?: 'left' 
 /** Seconds between two labels of the ruler. */
 export function rulerStep(bpm: number, zoom: number): number {
   const pixelsPerSecond = bpm / 15 * zoom;
-  return pixelsPerSecond > 40 ? 1 : pixelsPerSecond > 15 ? 5 : pixelsPerSecond > 5 ? 10 : pixelsPerSecond > 2 ? 30 : 60;
+  return pixelsPerSecond > 700 ? 0.1 : pixelsPerSecond > 150 ? 0.5 : pixelsPerSecond > 40 ? 1 : pixelsPerSecond > 15 ? 5 : pixelsPerSecond > 5 ? 10 : pixelsPerSecond > 2 ? 30 : 60;
 }
 
 /** A moment as "1:02.500". */
@@ -209,6 +233,9 @@ export function formatTime(seconds: number): string {
   const rest = `${Math.floor(ms / 1000) % 60}`.padStart(2, '0');
   return `${seconds < 0 && ms ? '-' : ''}${Math.floor(ms / 60000)}:${rest}.${`${ms % 1000}`.padStart(3, '0')}`;
 }
+
+/** The same for the ruler: only as exact as its labels are apart. */
+export const formatRuler = (seconds: number, step: number): string => formatTime(seconds).slice(0, step < 1 ? -2 : -4);
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 

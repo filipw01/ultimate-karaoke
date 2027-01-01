@@ -42,8 +42,15 @@ export function hitAt(stage: Stage, playback: Playback, point: Point, adding = f
   }
   if (loop && near(loop.startBeat, REACH.loop)) return { on: 'loop', edge: 'start' };
   if (loop && near(loop.endBeat, REACH.loop)) return { on: 'loop', edge: 'end' };
+  // The range without a loop only on the ruler, and only where something is marked
+  const overRuler = y >= rulerTop(view) && y < rulerTop(view) + view.sizes.ruler;
+  if (!loop && editor.range && overRuler) {
+    const { inBeat, outBeat } = editor.range;
+    if (inBeat !== null && near(inBeat, REACH.loop)) return { on: 'loop', edge: 'start' };
+    if (outBeat !== null && near(outBeat, REACH.loop)) return { on: 'loop', edge: 'end' };
+  }
   if (!playback.playing && playback.playheadMs > 0 && near(playheadBeat(stage, playback), REACH.playhead)) return { on: 'playhead' };
-  if (y >= rulerTop(view) && y < rulerTop(view) + view.sizes.ruler) return { on: 'ruler' };
+  if (overRuler) return { on: 'ruler' };
   if (playback.playing) return { on: 'empty' };
 
   if (!adding) {

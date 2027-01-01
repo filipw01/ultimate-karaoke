@@ -2,17 +2,17 @@
  * One frame of the editor's canvas. Nothing is kept between two frames: the app calls this when something changed, and for
  * every animation frame while the song plays.
  */
-import { beatAt, metronomeIntervals, msAt, snapTo } from '@uk/editor-model';
+import { beatAt, clamp, metronomeIntervals, msAt, rangeBeats, snapTo } from '@uk/editor-model';
 import type { PickMode } from '@uk/editor-model';
 import { drawNotes, drawPaste } from './draw-notes.ts';
 import { drawCleanup, drawDots, drawPitchLine, drawSung, drawWaveform } from './draw-sound.ts';
 import { drawBlade, drawSnap } from './draw-tools.ts';
 import { hitAt, picked } from './hit.ts';
 import type { Scene } from './scene.ts';
-import { NO_DASH, drawDiamond, drawLevel, drawText, drawTriangle, drawUpright } from './shapes.ts';
+import { NO_DASH, drawDiamond, drawLevel, drawText, drawUpright } from './shapes.ts';
 import { markersShown, playheadBeat, shownDownbeat } from './stage.ts';
 import {
-  beatToX, formatTime, guideBottom, notesBottom, notesTop, pitchName, pitchToY, rulerStep, rulerTop, stepOf, xToBeat,
+  beatToX, formatRuler, formatTime, guideBottom, notesBottom, notesTop, pitchName, pitchToY, rulerStep, rulerTop, stepOf, xToBeat,
 } from './viewport.ts';
 
 type Context = CanvasRenderingContext2D;
@@ -51,13 +51,14 @@ export function drawFrame(ctx: Context, scene: Scene): void {
   if (scene.mic) drawSung(ctx, scene, scene.mic, theme.mic, scene.tolerance ?? 1, false);
   if (scene.micDots) drawDots(ctx, scene, scene.micDots, theme.micDots);
 
-  drawLoop(ctx, scene);
-  drawPlayhead(ctx, scene);
+  drawRange(ctx, scene);
   drawPaste(ctx, scene);
   drawBox(ctx, scene);
   drawFlags(ctx, scene);
   drawSnap(ctx, scene);
   drawBlade(ctx, scene);
+  drawHover(ctx, scene);
+  drawPlayhead(ctx, scene);
 }
 
 // ──── Behind the notes ────
@@ -72,14 +73,18 @@ function drawRows(ctx: Context, { view, theme: { rows, fonts } }: Scene): void {
   }
 }
 
+/** Lines nearer to each other than this are left out, and of the measures only every second, fourth … is drawn. */
+const LEAST_PX = { line: 5, measure: 16 } as const;
+
 /** The measures, beats and their halves, counted from the downbeat; close up every UltraStar beat. */
 function drawGrid(ctx: Context, scene: Scene): void {
   const { editor, view, metronome, theme: { grid } } = scene;
   const { measure, click } = metronomeIntervals(editor.chart);
   if (view.zoom >= FINE_ZOOM) drawBeats(ctx, scene, 1, click / 2, grid.single, 0.3);
-  drawBeats(ctx, scene, click / 2, click, grid.half, 0.5);
-  drawBeats(ctx, scene, click, measure, metronome ? grid.beatClicked : grid.beat, 1);
-  drawBeats(ctx, scene, measure, Infinity, metronome ? grid.measureClicked : grid.measure, 2);
+  if (click / 2 * view.zoom >= LEAST_PX.line) drawBeats(ctx, scene, click / 2, click, grid.half, 0.5);
+  if (click * view.zoom >= LEAST_PX.line) drawBeats(ctx, scene, click, measure, metronome ? grid.beatClicked : grid.beat, 1);
+  const some = 2 ** Math.max(0, Math.ceil(Math.log2(LEAST_PX.measure / (measure * view.zoom))));
+  drawBeats(ctx, scene, measure * some, Infinity, metronome ? grid.measureClicked : grid.measure, 2);
 }
 
 /** Lines `step` beats apart, without those where the stronger ones are. */
@@ -199,61 +204,103 @@ function drawLyrics(ctx: Context, scene: Scene): void {
     const end = note.startBeat + note.duration;
     const width = (Math.min(end, sung[i + 1]?.startBeat ?? end) - note.startBeat) * view.zoom;
     if (width < 8 || x + width < 0) continue;
-    ctx.fillStyle = beat >= note.startBeat && beat < end ? theme.playhead.playing : theme.ruler.label;
+    ctx.fillStyle = beat >= note.startBeat && beat < end ? theme.ruler.now : theme.ruler.label;
     ctx.fillText(note.syllable, x + 2, top + height / 2 + 4, width - 4);
   }
 }
 
+/** Small ticks between two labels of the ruler. */
+const TICKS = 5;
+
 function drawRuler(ctx: Context, { editor, view, theme: { ruler, fonts } }: Scene): void {
   const top = rulerTop(view);
+  const bottom = top + view.sizes.ruler;
   ctx.fillStyle = ruler.background;
   ctx.fillRect(0, top, view.width, view.sizes.ruler);
   drawLevel(ctx, top, view.width, ruler.line, 1);
   const step = rulerStep(editor.chart.bpm, view.zoom);
-  const last = Math.floor(msAt(editor, xToBeat(view, view.width)) / 1000 / step);
-  for (let i = Math.max(0, Math.ceil(msAt(editor, xToBeat(view, 0)) / 1000 / step)); i <= last; i++) {
-    const x = beatToX(view, beatAt(editor, i * step * 1000));
-    drawUpright(ctx, x, top, top + 5, ruler.tick, 1);
-    drawText(ctx, formatTime(i * step), x, top + 16, fonts.label, ruler.label, 'center');
+  const tick = step / TICKS;
+  const last = Math.floor(msAt(editor, xToBeat(view, view.width)) / 1000 / tick);
+  // From the label before the left edge: its end may be seen
+  const first = Math.floor(msAt(editor, xToBeat(view, 0)) / 1000 / step) * TICKS;
+  ctx.fillStyle = ruler.tick;
+  for (let i = Math.max(0, first); i <= last; i++) {
+    const high = i % TICKS ? 3 : 8;
+    ctx.fillRect(beatToX(view, beatAt(editor, i * tick * 1000)), bottom - high, 1, high);
+  }
+  for (let i = Math.max(0, first); i <= last; i += TICKS) {
+    drawText(ctx, formatRuler(i * tick, step), beatToX(view, beatAt(editor, i * tick * 1000)) + 4, top + 12, fonts.label, ruler.label);
   }
 }
 
 // ──── Over the notes ────
 
-function drawLoop(ctx: Context, { editor: { loop }, view, theme }: Scene): void {
-  if (!loop) return;
-  const { line: color, area, ruler } = theme.loop;
-  const left = beatToX(view, loop.startBeat);
-  const right = beatToX(view, loop.endBeat);
+/** How thick the range is on the ruler. */
+const RANGE_PX = 3;
+
+/** The loop, or what I and O have marked while nothing is looped: a bar at the foot of the ruler with a bracket at each marked end. */
+function drawRange(ctx: Context, { editor, view, theme }: Scene): void {
+  const { loop, range } = editor;
+  const shown = loop ?? rangeBeats(editor);
+  if (!shown) return;
+  const left = beatToX(view, shown.startBeat);
+  const right = beatToX(view, shown.endBeat);
   if (right < 0 || left > view.width) return;
-  const bottom = guideBottom(view);
+  const color = loop ? theme.loop.line : theme.loop.off;
+  const top = rulerTop(view);
+  const foot = top + view.sizes.ruler;
+  const [from, to] = [Math.max(0, left), Math.min(view.width, right)];
   ctx.fillStyle = color;
-  ctx.globalAlpha = area;
-  ctx.fillRect(left, 0, right - left, bottom);
-  ctx.globalAlpha = ruler;
-  ctx.fillRect(left, rulerTop(view), right - left, view.sizes.ruler);
+  ctx.globalAlpha = loop ? theme.loop.area : theme.loop.offArea;
+  ctx.fillRect(from, notesTop(view), to - from, guideBottom(view) - notesTop(view));
   ctx.globalAlpha = 1;
-  drawUpright(ctx, left, 0, bottom, color, 2);
-  drawUpright(ctx, right, 0, bottom, color, 2);
-  // Handles that point inwards, at the top and on the ruler
-  const size = 8;
-  const { height } = view;
-  drawTriangle(ctx, left, 0, left + size, size, left, size * 2, color);
-  drawTriangle(ctx, right, 0, right - size, size, right, size * 2, color);
-  drawTriangle(ctx, left, height, left + size, height - size, left, height - size * 2, color);
-  drawTriangle(ctx, right, height, right - size, height - size, right, height - size * 2, color);
-  drawText(ctx, 'LOOP', (left + right) / 2, view.sizes.workshopLyrics ? 12 : bottom + 16, theme.fonts.loop, color, 'center');
+  ctx.fillRect(from, foot - RANGE_PX, to - from, RANGE_PX);
+  for (const [x, inwards, isMarked] of [[left, 1, loop || range?.inBeat != null], [right, -1, loop || range?.outBeat != null]] as const) {
+    if (!isMarked || x < -8 || x > view.width + 8) continue;
+    // The loop's ends can be held at any height
+    if (loop) drawUpright(ctx, x, notesTop(view), guideBottom(view), color, 1);
+    ctx.fillStyle = color;
+    ctx.fillRect(inwards > 0 ? x : x - RANGE_PX, foot - 14, RANGE_PX, 14);
+    ctx.fillRect(inwards > 0 ? x : x - 8, foot - 14, 8, RANGE_PX);
+  }
 }
 
-/** While the song doesn't play, with handles to drag it. */
+/** A faint line under the mouse, so its moment can be read on the ruler. What a click would pick, paste or cut has a line of its own. */
+function drawHover(ctx: Context, { editor, view, gesture, pointer, blade, playing, theme }: Scene): void {
+  if (blade && !playing && pointer && pointer.y >= notesTop(view)) return;
+  if (gesture || !pointer || editor.pickMode || editor.clipboard || pointer.x < 0 || pointer.x > view.width) return;
+  drawUpright(ctx, Math.round(pointer.x) + 0.5, view.sizes.markers, guideBottom(view), theme.playhead.hover, 1);
+}
+
+/** Width of a letter of `fonts.time`, and what is free beside the text. */
+const BUBBLE = { letter: 7.3, margin: 7, height: 19 } as const;
+
+/** With a handle on the ruler; while it is dragged its time stands there. */
 function drawPlayhead(ctx: Context, scene: Scene): void {
-  const { view, playing, theme: { playhead } } = scene;
+  const { view, gesture, playheadMs, theme: { playhead, fonts } } = scene;
   const x = beatToX(view, playheadBeat(scene, scene));
-  if (x < -8 || x > view.width + 8) return;
-  drawUpright(ctx, x, 0, guideBottom(view), playing ? playhead.playing : playhead.paused, 2);
-  if (playing) return;
-  drawTriangle(ctx, x - 7, 0, x + 7, 0, x, 10.5, playhead.paused);
-  drawTriangle(ctx, x - 7, view.height, x + 7, view.height, x, view.height - 10.5, playhead.paused);
+  if (x < -60 || x > view.width + 60) return;
+  drawUpright(ctx, x, 0, guideBottom(view), playhead.line, 1.5);
+  const top = rulerTop(view) - 1;
+  ctx.fillStyle = playhead.line;
+  ctx.beginPath();
+  if (gesture?.kind !== 'playhead') {
+    ctx.moveTo(x - 6, top);
+    ctx.lineTo(x + 6, top);
+    ctx.lineTo(x + 6, top + 8);
+    ctx.lineTo(x, top + 15);
+    ctx.lineTo(x - 6, top + 8);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  const time = formatTime(playheadMs / 1000);
+  const width = time.length * BUBBLE.letter + 2 * BUBBLE.margin;
+  const left = clamp(x - width / 2, 0, Math.max(0, view.width - width));
+  const over = Math.max(1, top - 8);
+  ctx.roundRect(left, over, width, BUBBLE.height, 5);
+  ctx.fill();
+  drawText(ctx, time, left + width / 2, over + 13.5, fonts.time, playhead.text, 'center');
 }
 
 /** The rubber band. */

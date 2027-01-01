@@ -1,6 +1,6 @@
-/** What is dragged snaps to what is near: notes, line breaks, flags, the loop and the playhead. */
+/** What is dragged snaps to what is near: notes, line breaks, flags, the loop or the marked range, and the playhead. */
 import { isBreak, isNote } from '@uk/chart';
-import { beatAt, endOf, primaryNote, selectedBreak, touchingPair } from '@uk/editor-model';
+import { beatAt, endOf, primaryNote, rangeBeats, selectedBreak, touchingPair } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
 import { playheadBeat } from './stage.ts';
 import type { Gesture, Playback, Stage } from './stage.ts';
@@ -27,7 +27,7 @@ function edgesOf(editor: EditorState, gesture: Dragged): number[] {
     case 'boundary': return [touchingPair(editor)?.beat ?? []].flat();
     case 'break': return [selectedBreak(editor)?.startBeat ?? []].flat();
     case 'flag': return editor.flags.filter(f => f.id === gesture.id).map(f => f.beat);
-    case 'loopEdge': return [editor.loop?.[gesture.edge === 'start' ? 'startBeat' : 'endBeat'] ?? []].flat();
+    case 'loopEdge': return [(editor.loop ?? rangeBeats(editor))?.[gesture.edge === 'start' ? 'startBeat' : 'endBeat'] ?? []].flat();
     case 'cleanup': return editor.chart.cleanup.filter(r => r.id === gesture.id).flatMap(({ startMs, endMs }) => [
       ...(gesture.part === 'end' ? [] : [beatAt(editor, startMs)]), ...(gesture.part === 'start' ? [] : [beatAt(editor, endMs)]),
     ]);
@@ -41,13 +41,14 @@ function edgesOf(editor: EditorState, gesture: Dragged): number[] {
 export function marksFor(stage: Stage, playback: Playback, editor: EditorState, gesture: Dragged): number[] {
   const { kind } = gesture;
   if (kind === 'downbeat' || kind === 'box' || kind === 'tone') return [];
-  const { selection, chart, flags, loop } = editor;
+  const { selection, chart, flags, loop, range } = editor;
+  const marked = loop ? [loop.startBeat, loop.endBeat] : [range?.inBeat, range?.outBeat].filter(beat => beat != null);
   const along = (id: number) => (kind === 'notes' || kind === 'resize' || kind === 'boundary' || kind === 'break')
     && selection.kind === 'notes' && selection.ids.has(id);
   const marks = [
     ...chart.notes.filter(n => !along(n.id)).flatMap(n => (isBreak(n) ? [n.startBeat] : [n.startBeat, endOf(n)])),
     ...flags.filter(f => !(kind === 'flag' && f.id === gesture.id)).map(f => f.beat),
-    ...(loop && kind !== 'loop' && kind !== 'loopEdge' ? [loop.startBeat, loop.endBeat] : []),
+    ...(kind !== 'loop' && kind !== 'loopEdge' ? marked : []),
     ...(kind !== 'playhead' && !playback.playing && playback.playheadMs > 0 ? [playheadBeat(stage, playback)] : []),
   ];
   // Cleanup ranges and the playhead can be anywhere, the others only on whole beats

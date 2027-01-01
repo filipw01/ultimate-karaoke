@@ -6,7 +6,7 @@
 import { isNote } from '@uk/chart';
 import {
   alignGrid, beatAt, clamp, clearSelection, moveBoundary, moveBreak, moveCleanup, moveFlag, moveLoopEdge, moveNotes, msAt,
-  pressEmpty, pressNote, resizeNote, scrollRange, selectAtPlayhead, selectBox, selectCleanup, selectFlag, selectNote,
+  pressEmpty, pressNote, rangeBeats, resizeNote, scrollRange, selectAtPlayhead, selectBox, selectCleanup, selectFlag, selectNote,
   selectedNotes, setLoop, splitNote, toggleNote,
 } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
@@ -103,7 +103,8 @@ export function pointerDown(stage: Stage, playback: Playback, press: Press, trac
     case 'loop': return drag(editor, { kind: 'loopEdge', edge: hit.edge });
     case 'playhead': return drag(editor, { kind: 'playhead' }, [{ do: 'scrub', ms: playback.playheadMs }]);
     case 'ruler': {
-      if (!press.shift && !press.mod) return seek(editor);
+      // The playhead comes to the mouse and goes along with it
+      if (!press.shift && !press.mod) return playback.playing ? seek(editor) : drag(editor, { kind: 'playhead' }, [{ do: 'scrub', ms: insideSong(editor, msAt(editor, beat)) }]);
       const started = drag(editor, { kind: 'loop' });
       return { ...started, stage: { ...started.stage, editor: setLoop(editor, beat, beat) } };
     }
@@ -191,7 +192,7 @@ function dragTo(stage: Stage, gesture: Gesture, { x, y, shift, alt }: Press): Re
     }
     case 'loop': return result(setLoop(before, gesture.beat, gesture.beat + moves(scrolled, shown)), scrolled);
     case 'loopEdge': {
-      const edge = before.loop?.[gesture.edge === 'start' ? 'startBeat' : 'endBeat'] ?? 0;
+      const edge = (before.loop ?? rangeBeats(before))?.[gesture.edge === 'start' ? 'startBeat' : 'endBeat'] ?? 0;
       return result(moveLoopEdge(before, gesture.edge, edge + moves(scrolled, shown)), scrolled);
     }
     case 'cleanup': {
@@ -200,7 +201,10 @@ function dragTo(stage: Stage, gesture: Gesture, { x, y, shift, alt }: Press): Re
       return result(next, scrollWithRange(stage.view, next, gesture.id, gesture.part, ms));
     }
     case 'downbeat': return { stage: { ...stage, gesture: { ...gesture, by: xToBeat(stage.view, x) - gesture.beat } }, effects: [] };
-    case 'playhead': return { stage, effects: [{ do: 'scrub', ms: insideSong(before, msAt(before, gesture.beat + moves(stage.view, x))) }] };
+    case 'playhead': {
+      const beat = gesture.beat + moves(scrolled, clamp(x, 0, stage.view.width));
+      return result(before, scrolled, [{ do: 'scrub', ms: insideSong(before, msAt(before, beat)) }]);
+    }
     case 'box': case 'tone': return { stage, effects: [] };
   }
 }
@@ -290,12 +294,15 @@ export interface WheelTurn extends Point {
   readonly mod: boolean;
 }
 
+/** A notch of a wheel, about 100, is a quarter closer or further; two fingers on a pad send a few at a time. */
+const WHEEL_ZOOM = 0.0025;
+
 /** With Ctrl the wheel zooms around the pointer, else it scrolls sideways (with Shift also a wheel that only goes up and
  * down). */
 export function wheel(stage: Stage, { x, deltaX, deltaY, shift, mod }: WheelTurn): Stage {
   const range = scrollRange(stage.editor);
   const sideways = deltaX || (shift ? deltaY : 0);
-  const view = mod ? zoomTo(stage.view, stage.view.zoom - deltaY / 100, range, x)
+  const view = mod ? zoomTo(stage.view, stage.view.zoom * Math.exp(-deltaY * WHEEL_ZOOM), range, x)
     : Math.abs(sideways) > 1 ? scrollBy(stage.view, sideways, range) : stage.view;
   return view === stage.view ? stage : { ...stage, view };
 }

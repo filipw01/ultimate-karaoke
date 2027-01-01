@@ -9,3 +9,4 @@ export * from './bar.ts';
 export * from './theme.ts';
 export * from './scene.ts';
 export { drawFrame } from './draw.ts';
+export * from './draw-bar.ts';

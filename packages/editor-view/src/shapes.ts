@@ -41,18 +41,6 @@ export function drawDiamond(ctx: Context, x: number, y: number, size: number, co
   ctx.stroke();
 }
 
-export function drawTriangle(
-  ctx: Context, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: string,
-): void {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.lineTo(x3, y3);
-  ctx.closePath();
-  ctx.fill();
-}
-
 export function drawText(
   ctx: Context, text: string, x: number, y: number, font: string, color: string, align: CanvasTextAlign = 'left',
 ): void {

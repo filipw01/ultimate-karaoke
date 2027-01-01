@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  addFlag, copy, cut, markSaved, pickDownbeat, selectCleanup, setLoop, setSongDuration, toggleAlign, togglePick, undo, unsaved,
+  markRange, addFlag, copy, cut, markSaved, pickDownbeat, selectCleanup, setLoop, setSongDuration, toggleAlign, togglePick, undo, unsaved,
 } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
 import {
@@ -40,8 +40,8 @@ describe('a click', () => {
     assert.deepEqual(selected(drag(both, [[120, yOf(60)]], { mod: true }).stage.editor), [1]);
   });
 
-  test('on an empty place, the ruler or with Alt anywhere moves the playhead; selected notes stay selected', () => {
-    for (const [x, y, alt] of [[50, 200, false], [50, 480, false], [50, yOf(60), true], [120, yOf(60), true]] as const) {
+  test('on an empty place or with Alt anywhere moves the playhead; selected notes stay selected', () => {
+    for (const [x, y, alt] of [[50, 200, false], [50, yOf(60), true], [120, yOf(60), true]] as const) {
       const { stage: after, effects } = drag(on(select(song, 1)), [[x, y]], { alt });
       assert.deepEqual(effects, [{ do: 'seek', ms: 1000 + x * 5 }]);
       assert.deepEqual([selected(after.editor), after.gesture], [[1], null]);
@@ -174,6 +174,13 @@ describe('the loop', () => {
     }
   });
 
+  test('the ends of a marked range without a loop, on the ruler', () => {
+    const marked = on(markRange(markRange(song, 'in', 40), 'out', 80));
+    const moved = drag(marked, [[404, 480], [354, 480]]).stage.editor;
+    assert.deepEqual([moved.range, moved.loop], [{ inBeat: 35, outBeat: 80 }, null]);
+    assert.equal(drag(marked, [[404, 300], [354, 300]]).stage.editor.range, marked.editor.range, 'below it is not in the way');
+  });
+
   test('beyond the edge the view scrolls; the end stays on the screen', () => {
     const { stage: after } = drag(stage, [[500, 480], [1040, 480]], { shift: true });
     assert.deepEqual([after.view.scrollX, loopOf(after)], [56, [50, 106]]);
@@ -187,6 +194,17 @@ describe('the playhead', () => {
       { do: 'scrub', ms: 5800 }, { do: 'scrub', ms: 5500 }, { do: 'scrub', ms: 1500 }, { do: 'scrub', ms: 1500 }, { do: 'scrubEnd' },
     ]);
     assert.equal(after.editor, song);
+  });
+
+  test('comes to a press on the ruler and goes along with it; while the song plays it only jumps', () => {
+    assert.deepEqual(drag(stage, [[50, 480], [100, 480]]).effects,
+      [{ do: 'scrub', ms: 1250 }, { do: 'scrub', ms: 1500 }, { do: 'scrub', ms: 1500 }, { do: 'scrubEnd' }]);
+    assert.deepEqual(drag(stage, [[50, 480], [100, 480]], {}, playing).effects, [{ do: 'seek', ms: 1250 }]);
+  });
+
+  test('beyond the edge the view scrolls and it stays at the edge', () => {
+    const { stage: after, effects } = drag(stage, [[965, 200], [1040, 200]]);
+    assert.deepEqual([after.view.scrollX, effects.at(-2)], [56, { do: 'scrub', ms: 6280 }]);
   });
 });
 
@@ -351,7 +369,7 @@ describe('double click, menu, wheel, keys', () => {
       wheel(stage, { x: 300, y: 200, deltaX, deltaY, shift: false, mod: false, ...keys }).view;
     assert.deepEqual([turn(30, 5).scrollX, turn(0, 100).scrollX, turn(1, 0).scrollX, turn(0, 100, { shift: true }).scrollX], [30, 0, 0, 100]);
     const zoomed = turn(0, -200, { mod: true });
-    assert.deepEqual([zoomed.zoom, beatToX(zoomed, 30)], [12, 300]);
+    assert.deepEqual([Math.round(zoomed.zoom * 10) / 10, Math.round(beatToX(zoomed, 30))], [16.5, 300]);
     assert.equal(wheel(stage, { x: 0, y: 0, deltaX: 0, deltaY: 50, shift: false, mod: false }), stage);
   });
 
