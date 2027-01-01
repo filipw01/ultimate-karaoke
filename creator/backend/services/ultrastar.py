@@ -286,6 +286,20 @@ def to_midi_pitches(content: str) -> tuple:
     return "\n".join(lines), True
 
 
+def times_moved(headers: dict, ms: int) -> dict:
+    """{header: new value} for a chart whose recording starts `ms` later: GAP, and the other places given in time."""
+    def number(key):
+        try:
+            return float((headers.get(key) or "").replace(",", "."))
+        except ValueError:
+            return 0.0
+    moved = {"GAP": str(int(number("GAP") + ms))}
+    for key, unit in (("PREVIEWSTART", 1000), ("START", 1000), ("END", 1)):
+        if number(key) > 0:
+            moved[key] = f"{max(0.0, number(key) + ms / unit):.3f}".rstrip("0").rstrip(".")
+    return moved
+
+
 def timings_from_chart(parsed: dict, method: str = "imported") -> list:
     """An existing chart's notes (`parse_ultrastar_file`) as the app's syllable timings, in seconds. A duet's notes
     sung by both are in both tracks: once here."""

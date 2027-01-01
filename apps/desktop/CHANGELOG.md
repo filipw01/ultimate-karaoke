@@ -25,3 +25,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - Lists of song languages begin with the app's language and English, and typing the first letters jumps to a name.
 - The note editor has the whole window; closing it brings you back. At its side, Preview shows the song as on the TV, and Inspector the selected note; each has a button.
 - The note editor's keys are those of DaVinci Resolve where it has them: J, K and L wind back, stop and play, M puts a flag, Ctrl+B splits a note. So joining is now G, the loop R, singing along T and aligning the grid Shift+B.
+- A new song takes its chart from USDB when there is one and its words fit the recording: much is then not worked out at all. Otherwise, or without a USDB login, its notes are made as before. Advanced settings has the choice.

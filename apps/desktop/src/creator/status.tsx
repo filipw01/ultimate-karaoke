@@ -22,6 +22,12 @@ const WHY = ["bot", "private", "age", "country", "live", "removed", "offline", "
 export const shortReason = (job: Job) =>
   job.reason === "other" && job.step ? `${t(`step.${job.step}`)}: ${job.error}` : reasonText(job);
 
+/** Whose chart it is, when it is not the engine's. */
+export function usdbText({ steps }: Job["item"]): string | undefined {
+  const usdb = steps.find((step) => step.usdb)?.usdb;
+  return usdb && (usdb.shift_ms ? t("creator.from_usdb_moved", usdb.shift_ms / 1000) : t("creator.from_usdb"));
+}
+
 const MOST_LINES = 12;
 
 /** One line for each kind. */

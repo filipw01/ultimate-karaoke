@@ -69,7 +69,8 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Session persistence** — projects survive server restarts
 - **Import** — existing charts with their duets, video link and notes kept; USDB's pitches are converted automatically
 - **Drafts and tags on Home** — recent projects and the queue show drafts and tags; the song library has a Tags column and shows only drafts or one tag on request
-- **USDB lookup** — the first time a processed song opens in the editor, its chart on USDB is offered in place of the generated one (needs a USDB account in Settings; see [USDB lookup](usdb-lookup.md))
+- **Charts from USDB** — a new song in the queue gets USDB's chart when its words fit the recording, moved to where the singing starts; that skips most of the work
+- **USDB lookup** — otherwise, the first time a processed song opens in the editor, its chart on USDB is offered in place of the generated one (needs a USDB account in Settings; see [USDB lookup](usdb-lookup.md))
 - **YouTube import** — search for a recording or paste its link to get audio, artist, title and language from the video. Click a result's poster to watch and hear it in the app before choosing it, or open it on YouTube
 
 ## Song files

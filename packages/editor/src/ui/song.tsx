@@ -237,7 +237,7 @@ const titleOf = ({ artist, title }: UsdbChart) => `${artist} – ${title}`;
 export function UsdbOffer() {
   const { session, state, t } = useEditor();
   const about = (chart: UsdbChart) => [
-    titleOf(chart), chart.edition, chart.language, chart.golden_notes && t('editor.usdb_golden'), t('editor.usdb_views', chart.views), chart.creator,
+    titleOf(chart), chart.edition, chart.language, chart.golden_notes && t('editor.usdb_golden'), t('editor.usdb_views', chart.views), chart.creator, chart.unfit && t('editor.usdb_unfit'),
   ].filter(Boolean).join(' · ');
   return (
     <section class="uke-offer" role="status">

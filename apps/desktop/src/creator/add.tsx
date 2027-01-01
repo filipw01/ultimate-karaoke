@@ -280,7 +280,7 @@ export function AddSongs() {
           <details>
             <summary>{t("add.advanced")}</summary>
             <LanguageField label="add.second_language" value={secondLanguage()} change={setSecondLanguage} none />
-            <StepFields steps={PLAIN_STEPS} changes={settings()} change={setSettings} withText={false} />
+            <StepFields steps={PLAIN_STEPS} changes={settings()} change={setSettings} withText={false} withChart={entries().length > 0 && !hasNew()} />
           </details>
         </div>
       </div>

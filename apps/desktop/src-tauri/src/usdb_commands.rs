@@ -18,8 +18,12 @@ pub async fn usdb_state(app: AppHandle) -> Answer<UsdbState> {
 
 /// Logs in and fetches the song list; returns when that is over. The state tells how it goes.
 #[tauri::command]
-pub async fn connect_usdb(desktop: State<'_, Desktop>, username: String, password: String) -> Answer<bool> {
-    Ok(desktop.usdb.clone().connect(&username, &password).await)
+pub async fn connect_usdb(app: AppHandle, desktop: State<'_, Desktop>, username: String, password: String) -> Answer<bool> {
+    let connected = desktop.usdb.clone().connect(&username, &password).await;
+    if let Some(port) = desktop.engine.status().port.filter(|_| connected) {
+        crate::creator::lend_usdb_login(&app, port);
+    }
+    Ok(connected)
 }
 
 /// Forgets the login and takes the USDB songs out of the library.

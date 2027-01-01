@@ -169,6 +169,39 @@ pub async fn give_engine_usdb_login(app: AppHandle) -> Answer<EngineUsdbLogin> {
     .await?
 }
 
+/// Songs are made from USDB's charts by default, so the engine gets the app's login without being told: unless it has one,
+/// or somebody signed out there. Nothing waits for it; without a login songs are made as before.
+pub fn lend_usdb_login(app: &AppHandle, port: u16) {
+    let UsdbDocument { username, password, .. } = UsdbDocument::load(&app.state::<Desktop>().store);
+    let (Some(username), Some(password)) = (username, password) else { return };
+    std::thread::spawn(move || match lend_login(&format!("http://127.0.0.1:{port}/api/usdb/account"), &username, &password) {
+        Ok(true) => log::info!("The engine has the app's USDB login"),
+        Ok(false) => {}
+        Err(error) => log::warn!("The engine did not take the USDB login: {error}"),
+    });
+}
+
+fn lend_login(url: &str, username: &str, password: &str) -> Answer<bool> {
+    #[derive(Deserialize)]
+    struct Now {
+        configured: bool,
+        #[serde(default)]
+        signed_out: bool,
+    }
+    let answer = ureq::get(url)
+        .config()
+        .http_status_as_error(false)
+        .timeout_global(Some(Duration::from_secs(10)))
+        .build()
+        .call()
+        .map_err(|e| e.to_string())?;
+    let now: Now = serde_json::from_value(answer_of(answer)?).map_err(|e| e.to_string())?;
+    if now.configured || now.signed_out {
+        return Ok(false);
+    }
+    give_login(url, username, password).map(|login| login.configured)
+}
+
 fn give_login(url: &str, username: &str, password: &str) -> Answer<EngineUsdbLogin> {
     // An empty name would sign the engine out
     if username.is_empty() || password.is_empty() {
@@ -321,6 +354,22 @@ mod tests {
         let requests = engine.requests();
         assert_eq!(requests.len(), 2, "without a login nothing is asked");
         assert!(requests[0].contains(r#""secret""#), "{}", requests[0]);
+    }
+
+    #[test]
+    fn the_engine_is_lent_the_login_unless_it_has_one_or_somebody_signed_out() {
+        let engine = Listener::start(vec![
+            (200, r#"{"username": "", "configured": false, "signed_out": false}"#),
+            (200, r#"{"username": "ann", "configured": true}"#),
+            (200, r#"{"username": "bob", "configured": true, "signed_out": false}"#),
+            (200, r#"{"username": "", "configured": false, "signed_out": true}"#),
+        ]);
+        let url = engine.url("usdb/account");
+        assert_eq!(lend_login(&url, "ann", "secret"), Ok(true));
+        assert_eq!(lend_login(&url, "ann", "secret"), Ok(false));
+        assert_eq!(lend_login(&url, "ann", "secret"), Ok(false));
+        let sent: Vec<bool> = engine.requests().iter().map(|request| request.contains("secret")).collect();
+        assert_eq!(sent, [false, true, false, false]);
     }
 
     #[test]

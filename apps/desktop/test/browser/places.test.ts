@@ -169,6 +169,17 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.equal(await count(".fix-songs"), 0);
     });
 
+    test("a song whose chart came from USDB says so, and by how much it was moved", async () => {
+      const made = (id: string, shift_ms: number) => {
+        const one = item(id, "Mara Quill", "Two Umbrellas", "ready");
+        return { ...one, steps: one.steps.map((step, i) => (i < 2 ? step : i === 2 ? { ...step, usdb: { id: 7, shift_ms } } : { ...step, state: "skipped", seconds: null })) };
+      };
+      await fits("workshop-usdb", () => fill([...BUSY, made("s7", 1400), made("s8", 0)]));
+      await speak("en");
+      assert.match(await text('[data-job="s7"] .ukc-detail'), /Done · Chart from USDB, moved by 1.4 s$/);
+      assert.match(await text('[data-job="s8"] .ukc-detail'), /Done · Chart from USDB$/);
+    });
+
     test("the engine is stopped and its log opened from its line", async () => {
       await press('[data-do="engine-log"]');
       await press('[data-do="stop-engine"]');
@@ -435,6 +446,32 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.equal(await page.js(`document.querySelector(".ukc-videos li:nth-child(2) > .button").disabled`), true, "not twice");
       assert.equal(await count(".add-songs [data-download]"), 3);
       await page.js("songNeeds = []; 0");
+      await closeAll();
+    });
+
+    test("the chart comes from USDB by default, which can be turned down", async () => {
+      const source = '.add-songs [data-setting="lyrics.source"]';
+      const advanced = () => page.js(`document.querySelector(".add-songs details").open = true; document.querySelector(".add-songs details").scrollIntoView(); 0`);
+      await closeAll();
+      await fits("add-usdb", async () => {
+        await closeAll();
+        await press('[data-do="add"]');
+        await search();
+        await press(".ukc-videos li:nth-child(2) > .button");
+        await wait(300);
+        await advanced();
+      }, "dialog.add-songs");
+      await closeAll();
+      await speak("en");
+      await press('[data-do="add"]');
+      await advanced();
+      await wait();
+      assert.match(await text(`${source} .dropdown > button`), /^USDB chart, or LRCLIB \(default\)/);
+      assert.match(await text(".add-songs details"), /needs your USDB login/);
+      await press(`${source} .dropdown > button`);
+      await page.js(`[...document.querySelectorAll('${source} [role=option]')].find((one) => one.textContent.trim() === "LRCLIB").click(); 0`);
+      await wait();
+      assert.doesNotMatch(await text(".add-songs details"), /needs your USDB login/);
       await closeAll();
     });
 

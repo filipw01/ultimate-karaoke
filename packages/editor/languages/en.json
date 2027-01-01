@@ -147,6 +147,7 @@
   "editor.usdb_use": "Use it",
   "editor.usdb_keep": "Keep mine",
   "editor.usdb_text": "Notes, BPM and GAP become those of “{0}”. Their timing follows the recording their author used, so check GAP afterwards. Your notes are kept as a backup.",
+  "editor.usdb_unfit": "timed to another recording",
   "editor.jump_start": "Jump to the beginning",
   "editor.jump_gap": "Jump to GAP (beat 0)",
   "editor.loop": "Loop",

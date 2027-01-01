@@ -147,6 +147,7 @@
   "editor.usdb_use": "Użyj",
   "editor.usdb_keep": "Zostaw moje",
   "editor.usdb_text": "Nuty, BPM i GAP będą z „{0}”. Ich czas pasuje do nagrania, którego użył autor, więc potem sprawdź GAP. Twoje nuty zostają w kopii zapasowej.",
+  "editor.usdb_unfit": "do innego nagrania",
   "editor.jump_start": "Skocz na początek",
   "editor.jump_gap": "Skocz do GAP (uderzenie 0)",
   "editor.loop": "Pętla",

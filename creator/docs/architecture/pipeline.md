@@ -26,6 +26,7 @@ setting of its own. Changing any of it is a decision with an evaluation of its o
 | Step | Default | Falls back to | Switch for the whole process |
 |---|---|---|---|
 | Separation | Demucs 4.0.1 `htdemucs`, two stems | – | – |
+| Chart | USDB's, when one fits the recording ([USDB lookup](../features/usdb-lookup.md)); the steps below are skipped then | own notes | – |
 | Lyrics | LRCLIB, by artist, title and length | the song waits for the user | – |
 | Hyphenation | pyphen with the sung-syllable rules | a generic vowel rule | – |
 | Tempo | librosa (essentia only when installed; it isn't in the pinned environment) | – | – |
@@ -55,7 +56,7 @@ download → separate → lyrics → tempo → pitch → align → notes → wri
 |---|---|---|---|
 | `download` | – | `url` | the mix |
 | `separate` | the mix | `engine`: `demucs`, `roformer` | the stems |
-| `lyrics` | – (the stems for Whisper) | `source`: `lrclib`, `text`, `whisper`, `youtube`, `chart`; `text`, `hyphenated`; `model`, `passage_seconds`, `word_times` (Whisper); `language`, `language2` | the hyphenated lyrics |
+| `lyrics` | – (the stems for Whisper) | `source`: `usdb` (default: USDB's chart, else LRCLIB), `lrclib`, `text`, `whisper`, `youtube`, `chart`; `text`, `hyphenated`; `model`, `passage_seconds`, `word_times` (Whisper); `language`, `language2` | the hyphenated lyrics |
 | `tempo` | mix and stems | – | in the record |
 | `pitch` | stems | `engine`: `fcpe`, `pyin` | `pitch.npz` |
 | `align` | stems, lyrics, tempo | `engine`: `ctc`, `legacy`, `energy` | `align.json` |
@@ -133,7 +134,7 @@ chart marked done 409.
 
 | Request | Does |
 |---|---|
-| `GET /api/processing-queue` | `{items, paused}`; each item has `steps`: `step`, `state` (`waiting`, `running`, `done`, `failed`), `settings`, `seconds`, `reused`, `error`, `log`. `library_chart` is the path of the chart a library song came from, `autosave_error` why the finished song couldn't be written to the songs folder; both `null` otherwise. `lyrics_match` names the song LRCLIB's lyrics are filed under next to the one asked for: `{asked: {artist, title}, found: {artist, title, album, duration, id}, same_artist, same_title}` (case, accents and punctuation don't count); `null` for other lyrics. `GET /api/lyrics-search/{id}` has the same as `match`. `downloads` is only there when the song waits for something to be downloaded ([Asking first](ai-models.md#asking-first)) |
+| `GET /api/processing-queue` | `{items, paused}`; each item has `steps`: `step`, `state` (`waiting`, `running`, `done`, `failed`, `skipped`: USDB's chart made it unnecessary), `settings`, `seconds`, `reused`, `error`, `log`. `library_chart` is the path of the chart a library song came from, `autosave_error` why the finished song couldn't be written to the songs folder; both `null` otherwise. `lyrics_match` names the song LRCLIB's lyrics are filed under next to the one asked for: `{asked: {artist, title}, found: {artist, title, album, duration, id}, same_artist, same_title}` (case, accents and punctuation don't count); `null` for other lyrics. `GET /api/lyrics-search/{id}` has the same as `match`. `downloads` is only there when the song waits for something to be downloaded ([Asking first](ai-models.md#asking-first)) |
 | `POST /api/processing-queue/{id}/retry` | Queues the song again. Returns `{rerun, reused, settings}` |
 | `POST /api/processing-queue/retry` | The same for `ids`. Returns `{queued, refused}`; one refused song doesn't stop the others |
 | `POST /api/processing-queue/pause`, `/resume` | Stops after the running step; goes on. A restart of the app ends a pause |

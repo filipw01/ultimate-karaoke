@@ -1,7 +1,8 @@
 """One background worker for song projects added from the launcher.
 
 A song goes through the steps of services/pipeline_steps.py. Without anything special about it, it is separated with
-Demucs, gets its lyrics from LRCLIB and its chart with the default settings; a step whose output is there is skipped, so a
+Demucs and takes its chart from USDB when one fits (services/chart_fit.py); otherwise it gets its lyrics from LRCLIB and
+its chart with the default settings; a step whose output is there is skipped, so a
 restart goes on where it stopped. A retry names steps that run again ("rerun" in the song's queue entry) and may give the
 song settings of its own ("step_settings" in the session). The old output stays until the new one is there.
 """
@@ -13,7 +14,7 @@ from services.chart_lyrics import chart_lyrics
 from services.failure_reason import reason_of
 from services.hyphenation import hyphenate_lyrics
 from services.lyrics_sources import merge
-from services.pipeline_steps import (STEPS, InvalidRetry, check_settings, check_step, effective_settings, merge_settings,
+from services.pipeline_steps import (GENERATION_STEPS, STEPS, InvalidRetry, check_settings, check_step, effective_settings, merge_settings,
                                      to_rerun)
 from services.song_tags import song_tags
 from services.step_records import StepRecords, digest, file_stamp, has_output, is_open, lyrics_are_the_users, lyrics_match, summary
@@ -42,7 +43,7 @@ def queue_active(session):
 
 class ProcessingQueue:
     def __init__(self, sessions, save, separate, find_lyrics, submit, generate, download=None, publish=None, *,
-                 separate_with=None, lyrics_from=None, before_step=None):
+                 separate_with=None, lyrics_from=None, before_step=None, usdb_chart=None):
         self.sessions = sessions
         self.save = save
         self.separate = separate
@@ -56,6 +57,7 @@ class ProcessingQueue:
         self.separate_with = separate_with   # (session id, engine): separation with another engine than Demucs
         self.lyrics_from = lyrics_from       # (session, source, settings) → text: lyrics not from LRCLIB
         self.before_step = before_step       # (session, step, settings): refuses a step that can't run, by raising
+        self.usdb_chart = usdb_chart         # (session) → {"id", "shift_ms"} once USDB's chart is the song's, else None
         self.on_stop = None   # called when the worker stops, paused or with nothing left to do
         self.worker = None
         self.paused = False
@@ -284,13 +286,30 @@ class ProcessingQueue:
             self.check_pause()
             self._set_state(session, 'lyrics')
             with records.step('lyrics', settings['lyrics'], {}) as record:
-                match = await self._find_lyrics(session, settings['lyrics'])
-                if match:
-                    record['match'] = match
+                found = await self.usdb_chart(session) if self._wants_usdb(session, settings['lyrics']) else None
+                if found:
+                    record['usdb'] = found
+                else:
+                    match = await self._find_lyrics(session, settings['lyrics'])
+                    if match:
+                        record['match'] = match
                 record['output_hash'] = digest(session.get('lyrics') or '')
+            if found:
+                records.skip(*GENERATION_STEPS)
+                self.save(sid)
+                return
         self.check_pause()
         self._set_state(session, 'generating')
         await asyncio.to_thread(self.generate, sid)
+
+    def _wants_usdb(self, session, settings):
+        """By default only for a song without a chart: making one again is for notes of one's own. Nor when something was
+        chosen for how they are made."""
+        if settings['source'] != 'usdb' or not self.usdb_chart or not (session.get('artist') and session.get('title')):
+            return False
+        own = session.get('step_settings') or {}
+        return bool((own.get('lyrics') or {}).get('source')
+                    or not session.get('result') and not any(own.get(step) for step in GENERATION_STEPS))
 
     async def _find_lyrics(self, session, settings):
         """Returns which song LRCLIB's lyrics are of (lyrics_search.match_of), None for another source."""
@@ -298,7 +317,7 @@ class ProcessingQueue:
         artist, title = session.get('artist'), session.get('title')
         if not artist or not title:
             raise ValueError('Artist and title are needed to find lyrics. Open this song to enter them.')
-        if source == 'lrclib':
+        if source in ('usdb', 'lrclib'):
             match = await self.find_lyrics(sid, artist, title)
             if not match['found'] or not (match.get('text') or '').strip():
                 raise ValueError('No matching lyrics on LRCLIB. Open this song to choose or enter lyrics.')

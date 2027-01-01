@@ -30,14 +30,16 @@ const FIELDS: readonly Field[] = [
     memory: { roformer: 9.4 },
   },
   {
-    step: "lyrics", name: "source", label: "set.lyrics", usual: "lrclib",
+    step: "lyrics", name: "source", label: "set.lyrics", usual: "usdb",
     choices: [
+      { value: "usdb", label: "set.lyrics_usdb" },
       { value: "lrclib", label: "LRCLIB" },
       { value: "whisper", label: "set.lyrics_whisper" },
       { value: "youtube", label: "set.lyrics_youtube" },
       { value: "chart", label: "set.lyrics_chart" },
       { value: "text", label: "set.lyrics_text" },
     ],
+    note: { usdb: "set.usdb_note" },
   },
   {
     step: "lyrics", name: "model", label: "set.whisper_model", usual: "balanced",
@@ -80,7 +82,12 @@ export function StepFields(props: {
   /** The songs have charts whose lyrics can be used again. */
   withChart?: boolean;
 }) {
-  const value = (step: ProcessingStep, name: string) => (props.changes as StepValues)[step]?.[name] ?? props.own?.[step]?.[name];
+  const value = (step: ProcessingStep, name: string) => {
+    const own = props.own?.[step]?.[name];
+    // A song that has a chart gets notes of its own, unless USDB is asked for again
+    return (props.changes as StepValues)[step]?.[name] ?? (own === "usdb" && props.withChart ? undefined : own);
+  };
+  const usual = (field: Field) => (field.name === "source" && props.withChart ? "lrclib" : field.usual);
   const fields = createMemo(() =>
     props.steps.flatMap((step) => FIELDS.filter((f) => f.step === step))
       .filter((f) => (f.name !== "model" && f.name !== "passage_seconds") || value("lyrics", "source") === "whisper"));
@@ -89,14 +96,14 @@ export function StepFields(props: {
     <For each={fields()} keyed={(field) => `${field.step}.${field.name}`}>
       {(item) => {
         const field = createMemo(item);
-        const now = () => value(field().step, field().name) ?? field().usual ?? "";
+        const now = () => value(field().step, field().name) ?? usual(field()) ?? "";
         const choose = (next: string) => set(field(), !field().isNumber ? next : next ? Number(next) : undefined);
         const options = () =>
           (field().choices ?? [])
             .filter((c) => (props.withText || c.value !== "text") && (props.withChart || c.value !== "chart"))
             .map((c) => {
               const label = isKey(c.label) ? t(c.label, ...(c.args ?? [])) : c.label;
-              return { value: c.value, label: c.value === field().usual ? t("set.usual", label) : label };
+              return { value: c.value, label: c.value === usual(field()) ? t("set.usual", label) : label };
             });
         const note = () => field().note?.[String(now())];
         const tooMuch = () => {

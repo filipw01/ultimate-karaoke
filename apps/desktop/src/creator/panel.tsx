@@ -16,7 +16,7 @@ import { type Job, STEPS, doubtsIn } from "./jobs";
 import { startOwnFiles } from "./panels";
 import { missing, setupProgress } from "./setup";
 import { adding, browse, edit, fixing, jobs, jobsOf, openAdd, openSession, pause, queue, remove, setFixing, setSetupOpen } from "./state";
-import { lookText, shortReason, stepText } from "./status";
+import { lookText, shortReason, stepText, usdbText } from "./status";
 import { askNow, justAsked, orderOf, youtubeLine } from "./youtube";
 
 const openInEditor = (job: Job) =>
@@ -98,7 +98,7 @@ function groupsOf(): PageGroup[] {
       jobs: done.map((job) => {
         const doubts = doubtsIn(job.item);
         return jobIn(job, {
-          detail: doubts.length ? lookText(doubts) : t("creator.done"),
+          detail: doubts.length ? lookText(doubts) : [t("creator.done"), usdbText(job.item)].filter(Boolean).join(" · "),
           actions: [
             ...(doubts.length ? [{ id: "fix", label: t("creator.fix"), run: () => setFixing([job.item.id]) }] : []),
             { id: "edit", label: t("book.edit"), run: () => openInEditor(job) },
