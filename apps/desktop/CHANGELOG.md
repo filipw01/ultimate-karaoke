@@ -26,3 +26,6 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - The note editor has the whole window; closing it brings you back. At its side, Preview shows the song as on the TV, and Inspector the selected note; each has a button.
 - The note editor's keys are those of DaVinci Resolve where it has them: J, K and L wind back, stop and play, M puts a flag, Ctrl+B splits a note. So joining is now G, the loop R, singing along T and aligning the grid Shift+B.
 - A new song takes its chart from USDB when there is one and its words fit the recording: much is then not worked out at all. Otherwise, or without a USDB login, its notes are made as before. Advanced settings has the choice.
+- Note editor: what you drag snaps to notes, flags, the loop and the playhead. N or the Snap button switches it off, and Alt leaves it out while you drag. A new note is now Shift+N.
+- Note editor: a blade (B) splits a note where you click; A goes back to selecting.
+- Note editor: write lyrics on the notes themselves. Double-click or press Enter, and Tab goes to the next syllable.
