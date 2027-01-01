@@ -29,3 +29,6 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - Note editor: what you drag snaps to notes, flags, the loop and the playhead. N or the Snap button switches it off, and Alt leaves it out while you drag. A new note is now Shift+N.
 - Note editor: a blade (B) splits a note where you click; A goes back to selecting.
 - Note editor: write lyrics on the notes themselves. Double-click or press Enter, and Tab goes to the next syllable.
+- Note editor: the playhead has a handle and shows its time while you drag it. Drag the window on the whole-song strip to move, and its edges to zoom. New buttons show the whole song (Shift+Z, again to go back), one line or a close-up.
+- Note editor: I and O mark a range to loop, and / plays just around the selection.
+- The editor's preview plays the song's own video, silently and in step with the playhead. Under it are the song's lines: the one being sung is marked, and a click takes you there.
