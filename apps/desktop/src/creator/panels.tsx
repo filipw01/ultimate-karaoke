@@ -1,6 +1,6 @@
 /** The windows of `@uk/creator-panels`, and what they need from the app. */
 
-import { type CreatorHost, LyricsVersions, type Page, StartSong, Storage, YouTubeResults, writeEmpty } from "@uk/creator-panels";
+import { type CreatorHost, LyricsVersions, type Page, StartSong, Storage, YouTubeResults, YouTubeWaiting, writeEmpty } from "@uk/creator-panels";
 import type { EngineClient, YouTubeVideo } from "@uk/engine-client";
 import { Show, createSignal } from "solid-js";
 import { attempt, say } from "../app-state";
@@ -9,6 +9,7 @@ import { videoPreview } from "../game/video-preview";
 import { language, t } from "../texts";
 import { ensureEngine, reasonFor } from "./engine";
 import { Declined, withOffer } from "./fetching";
+import { askForFolder, asksFolder } from "../panels/first-folder";
 import { editing, folders, lookAtQueue, openSession, rememberLanguage, remove, startLanguage } from "./state";
 
 const page: Page = {
@@ -33,7 +34,11 @@ const host: CreatorHost = {
 // --- A song from own files ---
 
 const [startOpen, setStartOpen] = createSignal(false);
-export { setStartOpen };
+/** Its song needs a place, so without a folder that is asked first. */
+export const startOwnFiles = () => {
+  askForFolder();
+  setStartOpen(true);
+};
 
 export const [storageOpen, setStorageOpen] = createSignal(false);
 
@@ -42,7 +47,7 @@ export function CreatorWindows() {
   const places = () => folders().map(({ path, label }) => ({ path: path!, label }));
   return (
     <>
-      <Show when={startOpen()}>
+      <Show when={startOpen() && !asksFolder()}>
         <StartSong
           page={page}
           host={host}
@@ -71,9 +76,23 @@ export function CreatorWindows() {
 // --- Parts of the app's own windows ---
 
 /** Each can be seen and heard before it is taken. */
-export const Videos = (props: { videos: readonly YouTubeVideo[]; choose: (video: YouTubeVideo) => void }) => (
-  <YouTubeResults page={page} host={host} videos={props.videos} choose={(video) => props.choose(video)} />
+export const Videos = (props: { videos: readonly YouTubeVideo[]; isTaken: (video: YouTubeVideo) => boolean; choose: (video: YouTubeVideo) => void }) => (
+  <YouTubeResults
+    page={page} host={host} videos={props.videos} action={t("add.take")} taken={{ is: (video) => props.isTaken(video), label: t("add.taken") }}
+    choose={(video) => props.choose(video)}
+  />
 );
+export { YouTubeWaiting };
+
+/** The engine's answer. null: somebody said no to the download it needs, so there is nothing to tell. */
+export async function search(words: string): Promise<{ videos: readonly YouTubeVideo[] } | { problem: string } | null> {
+  try {
+    return { videos: (await host.ask((engine) => engine.searchYouTube(words))).results };
+  } catch (error) {
+    const problem = host.reason(error);
+    return problem === null ? null : { problem };
+  }
+}
 
 type LyricsProps = Pick<Parameters<typeof LyricsVersions>[0], "session" | "artist" | "title" | "match" | "use" | "close">;
 export const Lyrics = (props: LyricsProps) => <LyricsVersions page={page} host={host} note={t("fix.lyrics_note")} {...props} />;

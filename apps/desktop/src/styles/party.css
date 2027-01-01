@@ -212,8 +212,8 @@
   inset: auto 4px -1px;
 }
 
-.who {
-  width: 620px;
+.ukc-dialog.who {
+  width: 38em;
 }
 
 .who .body {
@@ -221,6 +221,27 @@
   gap: var(--space-3);
   padding: 0 var(--space-4) var(--space-4);
   overflow-y: auto;
+}
+
+.ukc-dialog.name-mic {
+  width: 28em;
+}
+
+.name-mic .body {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.name-mic .uks-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--outline-variant);
+  border-radius: 0.65em;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
 }
 
 .voices {

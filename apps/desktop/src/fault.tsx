@@ -38,7 +38,7 @@ export function FaultOnWindow() {
   const details = () => `Ultimate Karaoke ${info()?.version}\n${fault()}`;
   return (
     <Show when={!isSinging() && fault()}>
-      <Dialog class="failure" title={t("bug.title")} close={() => setFault(undefined)}>
+      <Dialog class="ukc-dialog failure" title={t("bug.title")} close={() => setFault(undefined)}>
         <div class="body">
           <p>{t("bug.keeps_running")}</p>
           <details>

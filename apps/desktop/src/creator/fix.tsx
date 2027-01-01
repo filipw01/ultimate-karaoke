@@ -159,10 +159,14 @@ export function FixSongs(props: { sessions: readonly string[] }) {
               <Show when={!only()}>
                 <span class="ellipsis">{job().name}</span>
               </Show>
-              <input class="text" data-name="artist" placeholder={t("column.artist")} aria-label={t("column.artist")} value={named(job()).artist}
-                onInput={(event) => setName(job(), { artist: event.currentTarget.value })} />
-              <input class="text" data-name="title" placeholder={t("column.title")} aria-label={t("column.title")} value={named(job()).title}
-                onInput={(event) => setName(job(), { title: event.currentTarget.value })} />
+              <label>
+                <span class="label">{t("column.artist")}</span>
+                <input class="text" data-name="artist" value={named(job()).artist} onInput={(event) => setName(job(), { artist: event.currentTarget.value })} />
+              </label>
+              <label>
+                <span class="label">{t("column.title")}</span>
+                <input class="text" data-name="title" value={named(job()).title} onInput={(event) => setName(job(), { title: event.currentTarget.value })} />
+              </label>
             </div>
           )}
         </For>

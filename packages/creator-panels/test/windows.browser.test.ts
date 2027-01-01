@@ -186,7 +186,7 @@ describe('the windows, in a browser', { skip: chromium ? false : 'there is no Ch
     test('an app that can\'t play one shows only the picture', async () => {
       await on.show('youtube', { withPreview: false });
       await search();
-      assert.deepEqual([await on.count('button.ukc-poster'), await on.count('img.ukc-poster')], [0, 3]);
+      assert.deepEqual([await on.count('button.ukc-poster'), await on.count('span.ukc-poster img')], [0, 3]);
     });
 
     test('in a window, that window is gone while the picture is open, and back after it', async () => {

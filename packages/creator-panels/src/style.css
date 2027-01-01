@@ -125,10 +125,41 @@
 
 /* ──── YouTube ──── */
 
+/* The field and its button are one thing */
+.ukc-find {
+  gap: 0.6em;
+  padding: 0.35em 0.35em 0.35em 0.9em;
+  border: 1px solid var(--outline-variant);
+  border-radius: 9em;
+  background: var(--surface);
+}
+
+.ukc-find:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.ukc-find > .icon {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  opacity: 0.7;
+}
+
+.ukc-find > input.text,
+.ukc-find > input.text:focus {
+  min-width: 0;
+  padding: 0.3em 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  outline: none;
+}
+
 .ukc-videos {
   display: grid;
-  gap: var(--space-1);
-  max-height: 340px;
+  gap: 0.2em;
+  max-height: 23em;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -138,28 +169,43 @@
 .ukc-videos li {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
+  gap: 0.9em;
+  padding: 0.4em;
+  border-radius: 0.8em;
 }
 
-.ukc-videos li:hover {
+.ukc-videos:not(.ukc-waiting) li:hover {
   background: var(--hover);
 }
 
 .ukc-videos .ukc-two {
   flex: 1;
+  gap: 0.15em;
+}
+
+.ukc-video-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ukc-videos .button {
+  flex: none;
+  min-width: 5.6em;
 }
 
 .ukc-poster {
   position: relative;
   flex: none;
-  width: 96px;
-  height: 54px;
+  width: 8.4em;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: #000;
-  object-fit: cover;
+  border-radius: 0.6em;
+  background: light-dark(#1a173017, #ffffff14);
 }
 
 .ukc-poster img {
@@ -172,15 +218,75 @@
 .ukc-poster .icon {
   position: absolute;
   inset: 0;
+  width: 1.9em;
+  height: 1.9em;
   margin: auto;
+  padding: 0.25em;
+  box-sizing: border-box;
   border-radius: 50%;
   background: rgb(0 0 0 / 0.6);
   color: #fff;
 }
 
 .ukc-poster:hover .icon {
-  background: var(--primary);
-  color: var(--on-primary);
+  background: #fff;
+  color: #17142b;
+}
+
+.ukc-length {
+  position: absolute;
+  right: 0.4em;
+  bottom: 0.4em;
+  padding: 0.05em 0.4em;
+  border-radius: 0.35em;
+  background: rgb(0 0 0 / 0.75);
+  color: #fff;
+  font-size: 0.75em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ukc-none {
+  display: grid;
+  justify-items: center;
+  gap: 0.25em;
+  padding: 2em 1em;
+  text-align: center;
+}
+
+.ukc-none .icon {
+  width: 2em;
+  height: 2em;
+  opacity: 0.5;
+}
+
+.ukc-waiting i {
+  width: 70%;
+  height: 0.9em;
+  border-radius: 0.3em;
+  background: light-dark(#1a173017, #ffffff14);
+}
+
+.ukc-waiting i + i {
+  width: 35%;
+  height: 0.7em;
+  margin-top: 0.35em;
+}
+
+.ukc-waiting li {
+  animation: ukc-wait 1.4s ease-in-out infinite alternate;
+}
+
+.ukc-waiting li:nth-child(2) { animation-delay: 0.15s; }
+.ukc-waiting li:nth-child(3) { animation-delay: 0.3s; }
+.ukc-waiting li:nth-child(4) { animation-delay: 0.45s; }
+
+@keyframes ukc-wait {
+  to { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ukc-waiting li { animation: none; }
 }
 
 .ukc-preview {
@@ -318,6 +424,13 @@ dialog.ukc-preview {
   --surface-container-low: light-dark(#fff, #19162e);
   --surface-container: light-dark(#ebe9fa, #26213d);
   --outline-variant: light-dark(#20194924, #ffffff20);
+  --surface: light-dark(#fff, #0d0b1a);
+  --surface-container-high: light-dark(#1a173017, #ffffff1c);
+  --on-surface: light-dark(#1a1730, #fff);
+  --on-surface-variant: light-dark(#1a1730c2, #ffffffc2);
+  --hover: light-dark(#1a17300d, #ffffff12);
+  --error: light-dark(#b3203a, #ff8f9a);
+  --selected: light-dark(#211c4521, #ffffff2e);
   --primary: light-dark(#334fc1, #93caff);
   --go: light-dark(#08704e, #3ddc97);
   --radius-sm: .55em;
@@ -326,7 +439,8 @@ dialog.ukc-preview {
 .ukc-dialog:not(.ukc-preview) {
   border-radius: 1.15em;
   background: var(--surface-container-low);
-  font: 400 clamp(13px,1.06vw,18px)/1.35 system-ui,sans-serif;
+  color: var(--on-surface);
+  font: 400 clamp(13px,1.06vw,18px)/1.35 var(--font-sans,system-ui);
   --text-xs: .86em;
   --text-base: 1em;
   --text-xl: 1.2em;
@@ -340,18 +454,25 @@ dialog.ukc-preview {
 }
 .ukc-dialog .button {
   background: light-dark(#211c4510,#ffffff14);
-  border-radius: .65em;
+  border: 0;
+  border-radius: 9em;
+  box-shadow: none;
   color: inherit;
   font-size: .9em;
-  font-weight: 650;
+  font-weight: 700;
   height: auto;
   min-height: 2.15em;
-  padding: .4em .8em;
+  padding: .4em 1.1em;
   white-space: normal;
 }
 .ukc-dialog .button:hover:not(:disabled) { background: light-dark(#211c4522,#ffffff26); }
-.ukc-dialog .button:is(.on,.go):not(:disabled) { color: light-dark(#fff,#17142b); background: light-dark(#25203f,#fff); }
+.ukc-dialog .button:is(.on,.go) { color: light-dark(#fff,#17142b); background: light-dark(#25203f,#fff); }
+.ukc-dialog .button:is(.on,.go):hover:not(:disabled) { background: light-dark(#3a3359,#e4e0f5); }
+.ukc-dialog, .ukc-dialog * { scrollbar-width: thin; scrollbar-color: light-dark(#1a173040,#ffffff40) transparent; }
+.ukc-dialog .dropdown > button { height: 2.2em; border-radius: .65em; background: var(--surface); }
+.ukc-dialog :not(.ukc-find) > input.text { border-radius: .65em; }
 .ukc-dialog .button.stop { color: var(--error); }
+.ukc-dialog .button.plain:not(:hover) { background: none; }
 
 /* Keep long project lists scrollable while the cleanup and folder actions stay in sight. */
 @media (min-width: 1080px) {

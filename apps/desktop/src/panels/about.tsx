@@ -9,7 +9,7 @@ export function About() {
   const [notes, setNotes] = createSignal<readonly string[]>([]);
   onSettled(() => void attempt(commands.whatsNew(language())).then((notes) => notes && setNotes(notes)));
   return (
-    <Dialog class="about" title={t("about.title")} close={() => setAboutOpen(false)}>
+    <Dialog class="ukc-dialog about" title={t("about.title")} close={() => setAboutOpen(false)}>
       <div class="body">
         <strong>Ultimate Karaoke</strong>
         <p class="muted">{t("about.version", info()?.version ?? "")}</p>

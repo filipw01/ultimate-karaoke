@@ -1,18 +1,21 @@
 /** Downloads somebody said yes to, one after another, and the question before them. The engine fetches nothing by itself. */
 
+import { type DownloadRow, DownloadRows } from "@uk/editor/download-rows";
 import { type EngineClient, type EngineDownload, EngineError, type StopStream } from "@uk/engine-client";
 import { Show, createSignal, flush } from "solid-js";
 import { say, tip } from "../app-state";
 import { t } from "../texts";
 import { Dialog } from "../ui/dialog";
 import { Icon } from "../ui/icon";
-import { Parts, sizeOf } from "./downloads";
+import { rowOf, sizeOf } from "./downloads";
 import { client } from "./engine";
 
 /** In this order; the first one is on its way. */
 const [wanted, setWanted] = createSignal<readonly EngineDownload[]>([]);
 const [got, setGot] = createSignal<ReadonlySet<string>>(new Set());
 const [percent, setPercent] = createSignal(0);
+/** Why they did not come, by id, until they are asked for again. */
+const [failures, setFailures] = createSignal<ReadonlyMap<string, string>>(new Map());
 export { got, percent, wanted };
 
 let stop: StopStream | undefined;
@@ -24,6 +27,7 @@ export function agree(parts: readonly EngineDownload[]) {
   const added = parts.filter((part) => !part.installed && !wanted().some((other) => other.id === part.id));
   if (!added.length) return;
   setGot((all) => new Set([...all].filter((id) => !added.some((part) => part.id === id))));
+  setFailures((all) => new Map([...all].filter(([id]) => !added.some((part) => part.id === id))));
   setWanted((all) => [...all, ...added]);
   flush();
   if (!working) void fetchAll();
@@ -34,7 +38,11 @@ async function fetchAll() {
     const error = await fetchOne(part);
     const { id, name } = part;
     if (error === undefined) setGot((all) => new Set(all).add(id));
-    else if (stop) say("Warning", () => t("creator.download_failed", name), error);
+    else if (stop) {
+      setFailures((all) => new Map(all).set(id, error));
+      // The question is over the notices, and says it itself
+      if (!offered().some((other) => other.id === id)) say("Warning", () => t("creator.download_failed", name), error);
+    }
     stop = undefined;
     setWanted((all) => all.filter((other) => other.id !== id));
     flush();
@@ -72,18 +80,20 @@ export function Fetching() {
   return (
     <Show when={wanted()[0]}>
       {(part) => (
-        <section class="card now" data-fetching={part().id}>
-          <div class="setting">
+        <section class="fetching" data-fetching={part().id}>
+          <span class="two-lines">
             <strong class="ellipsis" title={tip(part().name)}>{t("creator.downloading", part().name)}</strong>
-            <button type="button" class="icon-button" title={tip(t("creator.stop_download"))} aria-label={t("creator.stop_download")} onClick={stopFetching}>
-              <Icon name="close" class="md" />
-            </button>
-          </div>
-          <div class="setting small">
-            <span>{sizeOf([part()])} · {percent()} %</span>
-            <Show when={wanted().length > 1}><span class="muted">{t("creator.more", wanted().length - 1)}</span></Show>
-          </div>
-          <span class="progress"><span style={{ width: `${percent()}%` }} /></span>
+            <span class="small muted">
+              {percent()} % · {sizeOf([part()])}
+              <Show when={wanted().length > 1}> · {t("creator.more", wanted().length - 1)}</Show>
+            </span>
+          </span>
+          <span class="progress" role="progressbar" aria-label={part().name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent()}>
+            <span style={{ width: `${percent()}%` }} />
+          </span>
+          <button type="button" class="icon-button" title={tip(t("creator.stop_download"))} aria-label={t("creator.stop_download")} onClick={stopFetching}>
+            <Icon name="close" class="md" />
+          </button>
         </section>
       )}
     </Show>
@@ -97,7 +107,11 @@ let answer: { promise: Promise<boolean>; resolve: (there: boolean) => void } | u
 
 /** True once all of it is there. Who asks while the question is open gets the same answer. */
 export function offer(parts: readonly EngineDownload[]): Promise<boolean> {
-  setOffered((all) => [...all, ...parts.filter((part) => !all.some((other) => other.id === part.id))]);
+  const added = parts.filter((part) => !offered().some((other) => other.id === part.id));
+  // The engine lacks them, whatever came earlier: somebody may have deleted it since
+  setGot((all) => new Set([...all].filter((id) => !added.some((part) => part.id === id))));
+  setFailures((all) => new Map([...all].filter(([id]) => !added.some((part) => part.id === id))));
+  setOffered((all) => [...all, ...added]);
   flush();
   answer ??= Promise.withResolvers<boolean>();
   return answer.promise;
@@ -116,7 +130,7 @@ export function DownloadOffer() {
   const accept = async () => {
     const parts = offered();
     setAsked(true);
-    agree(parts);
+    agree(parts.filter((part) => !got().has(part.id)));
     await new Promise<void>((done) => {
       const look = () => {
         if (isComing()) return;
@@ -129,17 +143,30 @@ export function DownloadOffer() {
     setAsked(false);
     if (offered().length && parts.every((part) => got().has(part.id))) close(true);
   };
+  const row = (part: EngineDownload): DownloadRow => {
+    if (wanted()[0]?.id === part.id) return rowOf(part, { state: "coming", percent: percent() });
+    if (wanted().some((other) => other.id === part.id)) return rowOf(part, { state: "waiting" });
+    if (got().has(part.id)) return rowOf(part, { state: "there" });
+    const error = failures().get(part.id);
+    return rowOf(part, error === undefined ? {} : { state: "failed", error });
+  };
+  const left = () => offered().filter((part) => !got().has(part.id));
+  const decline = () => {
+    // What a song in the queue waits for goes on
+    if (asked() && wanted().every((part) => offered().some((other) => other.id === part.id))) stopFetching();
+    close(false);
+  };
   return (
     <Show when={offered().length}>
-      <Dialog class="offer" title={t("fix.reason_missing")} close={() => close(false)}>
-        <div class="body">
-          <Parts parts={offered()} />
-          <Fetching />
+      <Dialog class="ukc-dialog offer" title={t("editor.download_title")} close={decline}>
+        <div class="ukc-body">
+          <p class="muted">{t("editor.download_about")}</p>
+          <DownloadRows rows={offered().map(row)} t={t} />
         </div>
-        <div class="foot">
-          <button type="button" class="button" onClick={() => close(false)}>{t("window.cancel")}</button>
+        <div class="ukc-foot">
+          <button type="button" class="button" onClick={decline}>{t("window.cancel")}</button>
           <button type="button" class="button go" data-do="accept" disabled={asked()} onClick={() => void accept()}>
-            {asked() ? t("setup.downloading") : t("setup.download", sizeOf(offered()))}
+            {asked() ? t("setup.downloading") : t("setup.download", sizeOf(left()))}
           </button>
         </div>
       </Dialog>

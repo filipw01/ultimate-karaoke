@@ -79,7 +79,7 @@ export function Details(props: { song: SongRow }) {
   };
 
   return (
-    <Dialog class="details" title={props.song.title} close={() => openDetails(undefined)}>
+    <Dialog class="ukc-dialog details" title={props.song.title} close={() => openDetails(undefined)}>
       <div class="intro">
         <Show when={details()?.hasPicture} fallback={<div class="picture" />}>
           <img class="picture" alt="" src={pictureOf(props.song.id)} />

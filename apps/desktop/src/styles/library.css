@@ -197,8 +197,8 @@
   padding: 3px 10px;
 }
 
-.details {
-  width: 876px;
+.ukc-dialog.details {
+  width: 52em;
 }
 
 .details .intro {
@@ -292,6 +292,7 @@
 
 .details .foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
@@ -319,8 +320,8 @@
   font-size: var(--text-sm);
 }
 
-.about {
-  width: 440px;
+.ukc-dialog.about {
+  width: 28em;
 }
 
 .about .body {
@@ -338,8 +339,23 @@
   user-select: text;
 }
 
-.first-language {
-  width: 380px;
+.ukc-dialog.first-folder {
+  width: 32em;
+}
+
+.first-folder .body {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  overflow-y: auto;
+}
+
+.first-folder p {
+  margin: 0;
+}
+
+.ukc-dialog.first-language {
+  width: 24em;
 }
 
 .first-language .body {
@@ -368,8 +384,10 @@
   background: var(--selected);
 }
 
+.first-folder .foot,
 .first-language .foot {
   display: flex;
+  gap: var(--space-2);
   justify-content: flex-end;
   padding: var(--space-3) var(--space-4);
 }

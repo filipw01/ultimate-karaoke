@@ -110,7 +110,7 @@ export function StepFields(props: {
             <div class="setting" data-setting={`${field().step}.${field().name}`}>
               <span>{t(field().label)}</span>
               <Show when={field().choices} fallback={<Toggle label={t(field().label)} on={now() === true} change={(on) => set(field(), on)} />}>
-                <Dropdown width="280px" options={options()} value={String(now())} change={choose} />
+                <Dropdown width="var(--field-width, 280px)" options={options()} value={String(now())} change={choose} />
               </Show>
             </div>
             <Show when={note()}>{(key) => <p class="muted small">{t(key())}</p>}</Show>
@@ -172,7 +172,7 @@ export function LanguageField(props: { label: TextKey; value: string; change: (c
   return (
     <div class="setting" data-setting={props.label}>
       <span>{t(props.label)}</span>
-      <Dropdown width="280px" options={options()} value={props.value} change={(code) => props.change(code)} />
+      <Dropdown width="var(--field-width, 280px)" options={options()} value={props.value} change={(code) => props.change(code)} />
     </div>
   );
 }

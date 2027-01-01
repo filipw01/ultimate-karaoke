@@ -74,50 +74,6 @@
   padding: 4px 8px;
 }
 
-.add-songs,
-.import {
-  width: 780px;
-}
-
-.offer {
-  width: 520px;
-}
-
-.add-songs .body,
-.offer .body,
-.import .body {
-  display: grid;
-  align-content: start;
-  grid-auto-rows: max-content;
-  gap: var(--space-3);
-  padding: 0 var(--space-4) var(--space-4);
-  overflow-y: auto;
-}
-
-.add-songs > .foot,
-.offer > .foot,
-.import > .foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--outline-variant);
-}
-
-.drop {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
-  border: 2px dashed var(--outline);
-  border-radius: var(--radius-lg);
-  color: var(--on-surface-variant);
-}
-
-.drop span {
-  flex: 1;
-}
-
 input.wide {
   flex: 1;
   min-width: 0;
@@ -131,23 +87,6 @@ input.wide {
 
 .many .entry .small {
   max-width: 50%;
-}
-
-.hits button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  text-align: left;
-}
-
-.hits button .ellipsis {
-  flex: 1;
-}
-
-.hits button:hover {
-  background: var(--hover);
 }
 
 details > summary {
@@ -216,9 +155,24 @@ details > .setting {
   color: var(--go);
 }
 
-.names input {
+.names label {
+  display: grid;
   flex: 1;
+  gap: 0.25em;
   min-width: 0;
+}
+
+.names input {
+  width: 100%;
+  min-width: 0;
+}
+
+.no-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
 }
 
 .names .ellipsis {
@@ -247,40 +201,6 @@ details > .setting {
 .reused .chip {
   background: var(--surface-container-high);
   color: var(--on-surface-variant);
-}
-
-.setup .card {
-  width: min(760px, 100%);
-}
-
-.setup .foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.parts {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.parts li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--outline-variant);
-}
-
-.parts li > div {
-  flex: 1;
-  display: grid;
-  gap: 2px;
-}
-
-.parts li > div > strong {
-  display: inline;
 }
 
 /* The editor has no margin: every pixel is for the notes */
@@ -314,10 +234,6 @@ details > .setting {
   flex: 1;
 }
 
-.import > .foot {
-  align-items: center;
-}
-
 .projects {
   max-height: 42vh;
   margin: 0;
@@ -343,12 +259,277 @@ details > .setting {
   white-space: pre-line;
 }
 
-.parts-to-get {
-  margin: 4px 0 0;
-  padding-left: 18px;
-}
-
 .workshop-frame {
   height: 100%;
   flex-direction: column;
+}
+
+/* --- The windows that bring songs in. Their look is that of @uk/creator-panels (`ukc-dialog`) --- */
+
+.ukc-dialog.offer {
+  width: min(36em, 92vw);
+}
+
+.ukc-dialog.import {
+  width: min(48em, 92vw);
+}
+
+/* As high from the start as it is with results: nothing jumps when they come */
+.ukc-dialog.add-songs {
+  width: min(70em, 94vw);
+  height: min(46em, 90vh);
+}
+
+.add-songs > .body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 1.2em;
+  min-height: 0;
+  padding: 0.2em var(--space-4) var(--space-4);
+}
+
+.add-songs .find {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+  min-width: 0;
+  min-height: 0;
+}
+
+.add-songs .results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5em;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the rings of the focus */
+  margin: 0 -0.4em;
+  padding: 0.2em 0.4em;
+}
+
+.add-songs .results .ukc-videos {
+  max-height: none;
+  overflow: visible;
+}
+
+.hits button {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.5em 0.6em;
+  border-radius: 0.6em;
+  text-align: left;
+}
+
+.hits button .ellipsis {
+  flex: 1;
+}
+
+.hits button:hover {
+  background: var(--hover);
+}
+
+/* It fills what is free until something is found, then it is a line below that */
+.drop {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9em;
+  padding: 1.4em;
+  border: 2px dashed var(--outline-variant);
+  border-radius: 1em;
+  text-align: center;
+}
+
+.drop > .icon {
+  width: 3em;
+  height: 3em;
+  padding: 0.7em;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--surface-container);
+}
+
+.drop .two-lines {
+  flex: none;
+  gap: 0.2em;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5em;
+}
+
+.drop.slim {
+  flex: none;
+  flex-direction: row;
+  gap: 0.7em;
+  padding: 0.5em 0.7em;
+  text-align: left;
+}
+
+.drop.slim > .icon {
+  width: 1.4em;
+  height: 1.4em;
+  padding: 0;
+  background: none;
+}
+
+.drop.slim .two-lines {
+  flex: 1;
+  font-size: 0.9em;
+}
+
+.drop.slim .ways {
+  flex-wrap: nowrap;
+}
+
+.other-way {
+  align-self: start;
+  color: var(--primary);
+  text-align: left;
+}
+
+.other-way:hover {
+  text-decoration: underline;
+}
+
+.add-songs .chosen {
+  --field-width: 100%;
+  display: grid;
+  align-content: start;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8em;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1em;
+  border-radius: 1em;
+  background: var(--surface-container);
+}
+
+.add-songs .chosen .setting:has(.dropdown, .no-folder) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 0.3em;
+}
+
+.chosen .nothing {
+  display: grid;
+  gap: 0.2em;
+  padding: 0.3em 0 0.6em;
+}
+
+.chosen .entries {
+  max-height: none;
+  overflow: visible;
+}
+
+.chosen .entry {
+  gap: 0.6em;
+  padding: 0.5em 0;
+}
+
+.chosen .entry + .entry {
+  border-top: 1px solid var(--outline-variant);
+}
+
+/* The names of the fields stay in sight: a filled one does not say which of the two it is */
+.names-of {
+  display: grid;
+  flex: 1;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35em 0.7em;
+  min-width: 0;
+}
+
+.names-of label {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.names-of > .bad {
+  grid-column: 1 / -1;
+}
+
+.downloads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2em;
+}
+
+/* --- What is being downloaded, below the table of songs --- */
+
+.fetching {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-top: 0.7em;
+  padding: 0.6em 1.1em;
+  border-radius: 1.1em;
+  background: light-dark(#f6f4fc, #ffffff14);
+  color: light-dark(#1a1730, #fff);
+}
+
+.fetching .progress {
+  flex: 1.5;
+  height: 0.4em;
+  background: light-dark(#1a17301f, #ffffff26);
+}
+
+.fetching .progress > span {
+  background: light-dark(#b98200, #ffd23f);
+}
+
+.fetching .small {
+  font-size: 0.87em;
+}
+
+/* --- What the engine needs, in the place of the Workshop's list --- */
+
+.setup .uke-part {
+  padding: 0.5em 0;
+}
+
+.setup .small {
+  font-size: 0.87em;
+}
+
+.setup .muted {
+  color: color-mix(in srgb, var(--ukc-ink) 76%, transparent);
+}
+
+.ukc-page .setup-about {
+  display: grid;
+  gap: 0.8em;
+  padding-block: 1em 1.1em;
+}
+
+.ukc-page .setup-about h2 {
+  font-size: 1.25em;
+}
+
+.setup-sum b {
+  font-size: 2em;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.setup-sum .ukc-detail {
+  display: inline;
+}
+
+.setup-about .ukc-acts {
+  flex-wrap: wrap;
 }

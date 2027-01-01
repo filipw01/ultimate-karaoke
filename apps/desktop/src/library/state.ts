@@ -15,6 +15,8 @@ const [marks, setMarks] = createSignal<ReadonlyMap<string, Mark>>(new Map());
 /** How often each song was sung, and the guests' stars. */
 const [numbers, setNumbers] = createSignal<SongNumbers>({ plays: {}, ratings: {} });
 const [sources, setSources] = createSignal<readonly SongSource[]>([]);
+/** They were read: none means that there are none. */
+const [sourcesKnown, setSourcesKnown] = createSignal(false);
 const [selectedId, setSelectedId] = createSignal<string | undefined>(undefined);
 /** More chosen songs than that one: the Creator works on several at once. */
 const [alsoSelected, setAlsoSelected] = createSignal<ReadonlySet<string>>(new Set());
@@ -23,7 +25,7 @@ const [pendingRows, setPendingRows] = createSignal<readonly SongRow[]>([]);
 const [detailsId, openDetails] = createSignal<string | undefined>(undefined);
 const [menu, setMenu] = createSignal<{ song: SongRow; x: number; y: number } | undefined>(undefined);
 const [scanning, setScanning] = createSignal<{ songs: number; files: number } | undefined>(undefined);
-export { detailsId, marks, menu, numbers, openDetails, pendingRows, query, result, rows, scanning, selectedId, setMenu, setPendingRows, sources };
+export { detailsId, marks, menu, numbers, openDetails, pendingRows, query, result, rows, scanning, selectedId, setMenu, setPendingRows, sources, sourcesKnown };
 
 let revision = -1;
 
@@ -105,6 +107,7 @@ export const refresh = ask;
 
 async function loadSources() {
   setSources(await commands.sources());
+  setSourcesKnown(true);
 }
 
 async function loadMarks() {

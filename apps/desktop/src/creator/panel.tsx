@@ -13,8 +13,8 @@ import { engine } from "./engine";
 import { percent, stopFetching, wanted } from "./fetching";
 import { FixSongs } from "./fix";
 import { type Job, STEPS, doubtsIn } from "./jobs";
-import { setStartOpen } from "./panels";
-import { missing } from "./setup";
+import { startOwnFiles } from "./panels";
+import { missing, setupProgress } from "./setup";
 import { adding, browse, edit, fixing, jobs, jobsOf, openAdd, openSession, pause, queue, remove, setFixing, setSetupOpen } from "./state";
 import { lookText, shortReason, stepText } from "./status";
 import { askNow, justAsked, orderOf, youtubeLine } from "./youtube";
@@ -140,6 +140,7 @@ function linesOf(): PageLine[] {
   const [part, ...more] = wanted();
   const files = adding();
   const lacks = missing().length;
+  const coming = setupProgress();
   return [
     ...(files ? [{ id: "adding", title: t("creator.adding", files.done + 1, files.of), actions: [] }] : []),
     {
@@ -159,8 +160,8 @@ function linesOf(): PageLine[] {
     {
       id: "setup",
       title: t("creator.installed"),
-      ...(lacks && { about: t("setup.missing_n", lacks), state: "bad" as const }),
-      actions: [{ id: "setup", label: `${t("setup.open")} ›`, run: () => void setSetupOpen(true) }],
+      ...(coming ? { about: `${t("setup.downloading")} ${coming.percent} %`, state: "busy" as const } : lacks && { about: t("setup.missing_n", lacks), state: "bad" as const }),
+      actions: [{ id: "setup", label: `${t(lacks && !coming ? "setup.open" : "creator.open")} ›`, run: () => void setSetupOpen(true) }],
     },
   ];
 }
@@ -181,7 +182,7 @@ export function WorkshopPage() {
           about: t("creator.make_about"),
           actions: [
             { id: "add", label: t("add.title"), primary: true, run: () => void openAdd([]) },
-            { id: "own", label: t("create.start"), run: () => void setStartOpen(true) },
+            { id: "own", label: t("create.start"), run: startOwnFiles },
           ],
         }}
         lines={lines()}

@@ -111,12 +111,12 @@ async function oneDownload(report: Record<string, unknown>) {
   report.asked = all("dialog.offer li").map((part) => part.textContent);
   await picture("d1-asked");
   await sleep(3000);
-  expect("nothing comes without a yes", wanted().length === 0 && !one("[data-fetching]"));
+  expect("nothing comes without a yes", wanted().length === 0 && !one("[data-fetching], [data-state=\"coming\"]"));
   const start = performance.now();
   click('[data-do="accept"]');
   const seen = new Set<string>();
   while (one("dialog.offer") && performance.now() - start < 180_000) {
-    const now = one("dialog.offer [data-fetching] .setting.small")?.textContent;
+    const now = one("dialog.offer [data-state=\"coming\"] .uke-part-size")?.textContent;
     if (now && !seen.has(now) && seen.add(now).size === 4) await picture("d2-coming");
     await sleep(100);
   }
@@ -158,14 +158,14 @@ async function idle(report: Record<string, unknown>) {
 async function firstUse() {
   await until("the first use shows what is missing", () => !!one(".setup"));
   await sleep(300);
-  const part = (name: string) => one(`[data-part="${name}"]`)?.textContent ?? "";
+  const part = (name: string) => one(`.setup [data-download="${name}"]`)?.textContent ?? "";
   expect("licences are shown before the download", part("aligner").includes("CC BY-NC 4.0") && part("notes").includes("CC BY-NC-SA 4.0"));
-  expect("non-commercial use is said", all(".setup .chip").length === 2);
+  expect("non-commercial use is said", all(".setup .uke-part-limit").length === 2);
   await picture("1-setup");
   click('[data-do="download"]');
-  await until("the download shows its progress", () => !!one(".setup .progress"));
+  await until("the download shows its progress", () => !!one(".setup [role=\"progressbar\"]"));
   await picture("1-setup-downloading");
-  await until("everything is there", () => all(".setup .good").length === 7, 20_000);
+  await until("everything is there", () => all(".setup [data-state=\"there\"]").length === 7, 20_000);
   click('[data-do="later"]');
   expect("then the Workshop is there", !one(".setup") && !!one(".ukc-page"));
   await picture("2-empty");

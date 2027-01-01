@@ -6,6 +6,7 @@ import clear from '@material-symbols/svg-400/outlined/ink_eraser.svg?raw';
 import close from '@material-symbols/svg-400/outlined/close.svg?raw';
 import done from '@material-symbols/svg-400/outlined/check.svg?raw';
 import doneNext from '@material-symbols/svg-400/outlined/done_all.svg?raw';
+import download from '@material-symbols/svg-400/outlined/download.svg?raw';
 import downbeat from '@material-symbols/svg-400/outlined/more_time.svg?raw';
 import down from '@material-symbols/svg-400/outlined/keyboard_arrow_down.svg?raw';
 import draft from '@material-symbols/svg-400/outlined/edit_square.svg?raw';
@@ -45,15 +46,16 @@ import undo from '@material-symbols/svg-400/outlined/undo.svg?raw';
 import up from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw';
 import vocal from '@material-symbols/svg-400/outlined/graphic_eq.svg?raw';
 import volume from '@material-symbols/svg-400/outlined/volume_up.svg?raw';
+import waiting from '@material-symbols/svg-400/outlined/schedule.svg?raw';
 import warning from '@material-symbols/svg-400/outlined/warning.svg?raw';
 import waveform from '@material-symbols/svg-400/outlined/height.svg?raw';
 import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  again, align, back, backup, clear, close, done, doneNext, down, downbeat, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, keyboard, left, loop, metronome, mic, muted, notes,
+  again, align, back, backup, clear, close, done, doneNext, down, downbeat, download, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, keyboard, left, loop, metronome, mic, muted, notes,
   pause, pitch, play, redo, remove, right, saved, search,
-  shown, spaces, start, sync, tags, tap, text, tones, tune, undo, up, vocal, volume, warning, waveform, zoom,
+  shown, spaces, start, sync, tags, tap, text, tones, tune, undo, up, vocal, volume, waiting, warning, waveform, zoom,
 };
 
 export type IconName = keyof typeof ICONS;

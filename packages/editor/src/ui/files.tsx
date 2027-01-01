@@ -111,6 +111,7 @@ function Video(props: { files: SongFiles; previewed: Previewed | null; preview: 
               <For each={videos()}>
                 {video => (
                   <div class="uke-entry">
+                    <Show when={video.thumbnail}>{picture => <img class="uke-thumb" src={picture()} alt="" loading="lazy" />}</Show>
                     <PreviewButton id={youTubeId(video.url)} title={video.title} />
                     <span>
                       <div class="ellipsis">{video.title}</div>

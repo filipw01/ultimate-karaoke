@@ -29,6 +29,7 @@ import { SongsHere } from "./library/place";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
+import { FirstFolder } from "./panels/first-folder";
 import { FirstLanguage } from "./panels/first-language";
 import { EndEvening, RemoveSession, RemoveSinger, SessionsPage } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
@@ -118,6 +119,7 @@ export function App() {
       <RemoveSession />
       <FailureOnWindow />
       <FaultOnWindow />
+      <FirstFolder />
       <FirstLanguage />
       <CodeOnWindow />
       <Toasts />

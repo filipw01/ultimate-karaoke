@@ -1,7 +1,9 @@
 import type { SetupEvent, SetupStatus, SetupStep } from "@uk/engine-client";
-import { For, Match, Show, Switch, createSignal, flush } from "solid-js";
+import { type DownloadRow, DownloadRows } from "@uk/editor/download-rows";
+import { fades, moveByArrows } from "@uk/sofa";
+import { Show, createSignal, flush } from "solid-js";
+import { workshopTheme } from "../app-state";
 import { type TextKey, t } from "../texts";
-import { Icon } from "../ui/icon";
 import { client } from "./engine";
 import { editing, setSetupOpen } from "./state";
 
@@ -24,11 +26,23 @@ export const PARTS: readonly Part[] = [
 const [status, setStatus] = createSignal<SetupStatus | undefined>(undefined);
 const [steps, setSteps] = createSignal<ReadonlyMap<string, SetupEvent & { step: string }>>(new Map());
 const [downloading, setDownloading] = createSignal(false);
+/** What was missing when the button was pressed: the whole of the progress. */
+const [asked, setAsked] = createSignal<readonly Part[]>([]);
 
 export const missing = (): Part[] => {
   const now = status();
   return now ? PARTS.filter((part) => !now[part.step]) : [];
 };
+
+/** How far all of it is, in MB. undefined: nothing is on its way. */
+export function setupProgress(): { done: number; of: number; percent: number } | undefined {
+  if (!downloading()) return undefined;
+  const of = sum(asked());
+  const done = asked().reduce((mb, part) => mb + part.size * shareOf(steps().get(part.step)), 0);
+  return { done, of, percent: of ? Math.floor((100 * done) / of) : 0 };
+}
+const sum = (parts: readonly Part[]) => parts.reduce((mb, part) => mb + part.size, 0);
+const shareOf = (event: SetupEvent | undefined) => (event?.type === "done" ? 1 : event?.type === "progress" ? percentOf(event) / 100 : 0);
 
 let offered = false;
 
@@ -51,6 +65,7 @@ function download() {
   const engine = client();
   if (!engine) return;
   setSteps(new Map());
+  setAsked(missing());
   setDownloading(true);
   engine.streamSetupDownload((event) => {
     if (event.type === "complete" || event.step === "") {
@@ -65,57 +80,60 @@ function download() {
 
 export const size = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${Math.round(mb)} MB`);
 
+function rowOf(part: Part): DownloadRow {
+  const event = steps().get(part.step);
+  const isThere = !!status()?.[part.step] || event?.type === "done";
+  const state = isThere ? "there" : event?.type === "error" ? "failed" : !downloading() ? undefined : event?.type === "progress" ? "coming" : "waiting";
+  return {
+    id: part.step, name: part.name, about: t(part.what), licence: part.licence, nonCommercial: !!part.limited, state,
+    size: isThere ? t("setup.there") : part.size ? size(part.size) : t("setup.reinstall"), percent: percentOf(event), error: messageOf(event),
+  };
+}
+
 /** First use: what is downloaded, how big it is, and under which licence. Nothing is loaded before the button. */
 export function Setup() {
-  const last = (part: Part) => steps().get(part.step);
-  const total = () => missing().reduce((sum, part) => sum + part.size, 0);
+  let root!: HTMLDivElement;
+  const isAllThere = () => status() !== undefined && missing().length === 0;
+  const hasFailed = () => !downloading() && [...steps().values()].some((event) => event.type === "error" && event.step !== "");
   return (
-    <div class="creator setup">
-      <section class="card">
-        <span class="title">{t("setup.title")}</span>
-        <p class="muted">{t("setup.about")}</p>
-        <ul class="parts">
-          <For each={PARTS} keyed={(part) => part.step}>
-            {(part) => (
-              <li data-part={part().step}>
-                <Switch fallback={<Icon name="schedule" />}>
-                  <Match when={status()?.[part().step]}><Icon name="checkCircle" class="good" /></Match>
-                  <Match when={last(part())?.type === "error"}><Icon name="warning" class="bad" /></Match>
-                </Switch>
-                <div>
-                  <strong>{part().name}</strong> <span class="muted small">{t(part().what)}</span>
-                  <div class="small">
-                    {t("setup.licence", part().licence)}
-                    <Show when={part().limited}> <span class="chip wide-chip">{t("setup.non_commercial")}</span></Show>
-                  </div>
-                  <Show when={last(part())?.type === "error"}><p class="small bad">{messageOf(last(part()))}</p></Show>
-                  <Show when={downloading() && last(part())?.type === "progress"}>
-                    <span class="progress"><span style={{ width: `${percentOf(last(part()))}%` }} /></span>
-                  </Show>
+    <div class="workshop-list setup" ref={(el) => (root = el)} onKeyDown={(event) => moveByArrows(event, root)}>
+      <section class={["ukc-page", { "ukc-light": workshopTheme() === "light" }]} aria-label={t("creator.installed")}>
+        <div class="ukc-card ukc-jobs">
+          <div class="ukc-scroll" ref={fades}>
+            <DownloadRows rows={PARTS.map(rowOf)} t={t} />
+          </div>
+        </div>
+        <div class="ukc-side">
+          <section class="ukc-card setup-about">
+            <h2>{t(isAllThere() ? "setup.all_there" : "setup.title")}</h2>
+            <p class="ukc-detail">{t(isAllThere() ? "setup.all_there_about" : "setup.about")}</p>
+            <Show when={setupProgress()} fallback={<Show when={missing().length}><p class="setup-sum"><b>{size(sum(missing()))}</b> <span class="ukc-detail">{t("setup.to_get")}</span></p></Show>}>
+              {(now) => (
+                <div class="setup-sum">
+                  <b>{now().percent} %</b> <span class="ukc-detail">{t("setup.progress", size(now().done), size(now().of))}</span>
+                  <span class="uke-progress" role="progressbar" aria-label={t("setup.downloading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={now().percent}>
+                    <span style={{ width: `${now().percent}%` }} />
+                  </span>
                 </div>
-                <span class="muted small">
-                  {status()?.[part().step] ? t("setup.there") : part().size ? size(part().size) : t("setup.reinstall")}
-                </span>
-              </li>
-            )}
-          </For>
-        </ul>
-        <Show when={status()?.missing_packages.length}>
-          <p class="bad">{t("setup.packages", status()!.missing_packages.join(", "))}</p>
-        </Show>
-        <Show when={steps().get("")}>{(lost) => <p class="bad">{messageOf(lost())}</p>}</Show>
-        <Show when={missing().some((part) => part.limited)}>
-          <p class="small">{t("setup.limited_about")}</p>
-        </Show>
-        <div class="foot">
-          <button type="button" class="button" data-do="later" onClick={() => setSetupOpen(false)}>
-            {t(missing().length ? "setup.later" : "window.close")}
-          </button>
-          <Show when={missing().length}>
-            <button type="button" class="button go" data-do="download" disabled={downloading() || !client()} onClick={download}>
-              {downloading() ? t("setup.downloading") : t("setup.download", size(total()))}
-            </button>
-          </Show>
+              )}
+            </Show>
+            <Show when={status()?.missing_packages.length}>
+              <p class="ukc-detail bad" role="alert">{t("setup.packages", status()!.missing_packages.join(", "))}</p>
+            </Show>
+            <Show when={steps().get("")}>{(lost) => <p class="ukc-detail bad" role="alert">{messageOf(lost())}</p>}</Show>
+            <Show when={hasFailed()}><p class="ukc-detail bad" role="alert">{t("setup.failed_some")}</p></Show>
+            <div class="ukc-acts">
+              <Show when={missing().length && !downloading()}>
+                <button type="button" class="ukc-pill on" data-do="download" disabled={!client()} onClick={download}>{t("setup.download", size(sum(missing())))}</button>
+              </Show>
+              <button type="button" class="ukc-pill" data-do="later" onClick={() => setSetupOpen(false)}>
+                {t(downloading() ? "setup.hide" : missing().length ? "setup.later" : "window.close")}
+              </button>
+            </div>
+            <Show when={missing().some((part) => part.limited)}>
+              <p class="ukc-detail setup-limited">{t("setup.limited_about")}</p>
+            </Show>
+          </section>
         </div>
       </section>
     </div>

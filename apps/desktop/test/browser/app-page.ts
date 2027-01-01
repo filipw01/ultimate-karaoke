@@ -58,8 +58,8 @@ function bundled(pictures?: string): string {
   const texts = language => ({ language, texts: TEXTS[language] });
   Object.assign(answers, {
     app_texts: () => texts("en"), choose_language: ({ code }) => texts(code),
-    // An empty library; a test gives another and tells "library-changed"
-    songs: { revision: 1, rows: [] }, sources: [], marks: [], song_numbers: { plays: {}, ratings: {} },
+    // An empty library with its folder; a test gives another and tells "library-changed"
+    songs: { revision: 1, rows: [] }, sources: [{ id: "local", label: "Songs", path: "/songs", enabled: true, available: true }], marks: [], song_numbers: { plays: {}, ratings: {} },
     query_songs: { revision: 1, order: [], total: 0, filters: {
       ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, decades: [], decadeTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
     } },

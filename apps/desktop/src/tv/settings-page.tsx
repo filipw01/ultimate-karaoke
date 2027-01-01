@@ -142,7 +142,7 @@ export function RoomWindow() {
       close();
     }
     return (
-      <Dialog class="name-mic" title={page.t("sofa.room_mic_name")} close={close}>
+      <Dialog class="ukc-dialog name-mic" title={page.t("sofa.room_mic_name")} close={close}>
         <form class="body" onSubmit={(event) => void attempt(submit(event))}>
           <input
             ref={(el) => {

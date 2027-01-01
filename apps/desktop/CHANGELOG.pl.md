@@ -18,3 +18,5 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Duety: słowa pierwszego głosu są na samej górze ekranu, a drugiego na samym dole, a śpiewający zaraz przy swoich słowach.
 - Kliknięcie kodu do zeskanowania pokazuje go w dużym rozmiarze. Kody są ciemnośliwkowe na przygaszonym lawendowym zamiast na rażącej bieli.
 - Gdy do wersu są co najmniej 4 sekundy, telewizor je odlicza: obok następnego wersu, kiedy śpiewasz, a potem nad przygaszonym wersem. We wstępie też.
+- Okna dodawania piosenek, szukania na YouTube i pobierania brakujących części są nowe: wyniki obok tego, co wybierasz, a każde pobieranie ma swój postęp i swój błąd.
+- Przy pierwszym uruchomieniu aplikacja pyta, gdzie przechowywać piosenki, a przy tworzeniu piosenki pyta ponownie, dopóki nie ma folderu.

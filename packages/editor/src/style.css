@@ -112,7 +112,7 @@
 
 .uke-parts {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -121,21 +121,92 @@
 .uke-part {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.8em;
+  padding: 0.55em 0;
+}
+
+.uke-part + .uke-part {
+  border-top: 1px solid light-dark(#1a17301a, #ffffff1c);
+}
+
+/* Its colours are those of the Workshop's page */
+.uke-part-state {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  background: light-dark(#1a173012, #ffffff17);
+}
+
+.uke-part-state .icon {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+[data-state="there"] > .uke-part-state {
+  background: light-dark(#0b8a5f1f, #3ddc9726);
+  color: light-dark(#0b7a54, #3ddc97);
+}
+
+[data-state="coming"] > .uke-part-state {
+  background: light-dark(#b9820024, #ffd23f2b);
+  color: light-dark(#7a5600, #ffd23f);
+}
+
+[data-state="failed"] > .uke-part-state {
+  background: light-dark(#b3203a1a, #ff8f9a26);
+  color: light-dark(#b3203a, #ff8f9a);
+}
+
+.uke-part-about {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.15em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.uke-part-about b {
+  font-weight: 700;
+}
+
+.uke-part-about > .uke-danger {
+  color: light-dark(#b3203a, #ff8f9a);
+}
+
+.uke-part-limit {
+  padding: 0.1em 0.65em;
+  border-radius: 9em;
+  background: light-dark(#1a173017, #ffffff1f);
+  font-weight: 600;
+}
+
+.uke-part-size {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .uke-progress {
-  flex: 1;
-  height: 4px;
+  display: block;
+  width: 100%;
+  height: 0.4em;
+  margin-top: 0.25em;
   overflow: hidden;
-  border-radius: var(--radius-full);
-  background: var(--surface-container-high);
+  border-radius: 9em;
+  background: light-dark(#1a17301f, #ffffff26);
 }
 
 .uke-progress > span {
   display: block;
   height: 100%;
-  background: var(--primary);
+  border-radius: inherit;
+  background: light-dark(#b98200, #ffd23f);
+  transition: width 0.3s;
 }
 
 .uke-has {
@@ -735,6 +806,15 @@ html:not([data-sees-no-video]) .uke-video.open {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.uke-thumb {
+  flex: none;
+  width: 5.4em;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.45em;
+  background: light-dark(#1a173017, #ffffff14);
+  object-fit: cover;
 }
 
 .uke-inline input,
