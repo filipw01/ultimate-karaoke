@@ -1090,7 +1090,7 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-top { grid-area: 1 / 1 / 2 / -1; min-width: 0; }
 .uke-bar { grid-area: 2 / 1 / 3 / -1; height: auto; border: 0; border-radius: .4em; overflow: hidden; background: light-dark(#ebe8f6,#120f22); }
 .uke-bar > canvas:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: inherit; }
-.uke-toolbar .uke-zoom .uke-slider input { width: 6em; }
+.uke-toolbar .uke-zoom .uke-slider input { width: 5.2em; }
 .uke-range { gap: .15em; font-variant-numeric: tabular-nums; }
 .uke-range.on { box-shadow: inset 0 0 0 1px light-dark(#a86200,#ffcb47); }
 .uke-roll { grid-area: 3 / 1; border-radius: .75em; }
@@ -1178,8 +1178,9 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-issues time { opacity: .6; margin-right: .55em; font-variant-numeric: tabular-nums; }
 .uke-issues .current { border-radius: .45em; background: #ffd23f22; box-shadow: inset 0 0 0 1px var(--uke-doubt); }
 .uk-editor .uke-menu { max-height: calc(100% - 16px); overflow-y: auto; }
+.uke-toolbar .uke-playback .uke-caption { display: none; }
 @media (max-width: 1499px) {
-  .uke-toolbar .uke-playback .uke-caption, .uke-toolbar .uke-files:has(.segments) .uke-caption,
+  .uke-toolbar .uke-files:has(.segments) .uke-caption,
   .uke-toolbar .uke-voice:has(.uke-choice) .uke-caption { display: none; }
 }
 

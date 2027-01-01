@@ -54,7 +54,7 @@ describe('the playhead, the strip, zoom and the range, in a browser', { skip: ch
   beforeEach(async () => {
     await page.js(`document.querySelector('${ROLL}').focus()`);
     await page.key('x', ['Alt']);
-    await page.click(named('Close'));
+    await page.click(named('Detail'));
   });
 
   test('the playhead goes along on the ruler', async () => {

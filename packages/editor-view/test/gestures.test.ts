@@ -260,6 +260,14 @@ describe('snapping', () => {
     assert.ok(moved(near(), 12, 60, 10).notes.includes(': 21 4 60 a'));
   });
 
+  test('the ends of a marked range without a loop: to a note, and a note to them', () => {
+    const marked = markRange(markRange(song, 'in', 2), 'out', 40);
+    // Beat 2 is dragged to 9: a note begins at 10
+    const { during } = drag(near(marked), [[x(2), 480], [x(9), 480]]);
+    assert.deepEqual([during.editor.range?.inBeat, during.gesture?.snapped], [10, 10]);
+    assert.equal(moved(near(markRange(song, 'in', 5)), 12, 60, -4).snapped, 5);
+  });
+
   test('not when it is switched off, nor with Alt, also pressed on the way; then beat by beat', () => {
     for (const { snapped, notes: list, steps: count } of [
       moved({ ...near(), snapping: false }, 12, 60, 10), moved(near(), 12, 60, 10, { alt: true }),
