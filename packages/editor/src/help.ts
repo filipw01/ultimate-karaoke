@@ -46,6 +46,7 @@ export const HELP: readonly HelpGroup[] = [
     row('editor.help_zoom_keys', 'Mod+=', 'Mod+-'),
     row('editor.zoom_whole_hint', 'Shift+Z'),
     mouse('editor.help_strip', 'editor.mouse_strip'),
+    mouse('editor.help_line', 'editor.mouse_lyrics'),
     row('editor.help_place', 'Comma', 'Period'),
     row('editor.help_place_all', 'Shift+Comma', 'Shift+Period'),
     row('editor.find', 'Mod+F'),

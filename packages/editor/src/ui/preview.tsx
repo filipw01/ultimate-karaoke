@@ -7,6 +7,7 @@ import { say } from '../texts.ts';
 import type { TextKey } from '../texts.ts';
 import { songForTv } from '../tv.ts';
 import { useEditor } from './context.ts';
+import { Lyrics } from './lyrics.tsx';
 
 /** The game is laid out for a TV and then made small, so that everything stands where it will. */
 const TV_WIDTH = 1280;
@@ -74,9 +75,12 @@ export function Preview() {
   });
 
   return (
-    <section class="uke-preview">
-      <canvas ref={el => (canvas = el)} role="img" aria-label={t('editor.preview')} />
-    </section>
+    <>
+      <section class="uke-preview">
+        <canvas ref={el => (canvas = el)} role="img" aria-label={t('editor.preview')} />
+      </section>
+      <Lyrics />
+    </>
   );
 }
 
