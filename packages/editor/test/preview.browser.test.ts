@@ -36,9 +36,9 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
   });
 
   test('an app that cannot play one offers none', async () => {
-    assert.equal(await count(named('Preview')), 4, 'three found, and the address');
+    assert.equal(await count('.uke-dialog ' + named('Preview')), 4, 'three found, and the address');
     await open(false);
-    assert.equal(await count(named('Preview')), 0);
+    assert.equal(await count('.uke-dialog ' + named('Preview')), 0);
   });
 
   test('loading, playing, paused, ended, closed', async () => {

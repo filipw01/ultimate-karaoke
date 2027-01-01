@@ -34,7 +34,7 @@ export function Timing() {
           remove={'editor.end_remove'} onRemove={() => session.change(editor => setEnd(editor, null))}
         />
       </Show>
-      <Tool name={t('editor.help_align')} icon="align" keys="Mod+B" on={state().editor.aligning} onClick={() => session.toggleAlign()} />
+      <Tool name={t('editor.help_align')} icon="align" keys="Shift+B" on={state().editor.aligning} onClick={() => session.toggleAlign()} />
     </div>
   );
 }

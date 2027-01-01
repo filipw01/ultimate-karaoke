@@ -7,7 +7,7 @@ import type { EditorState, PickMode } from '@uk/editor-model';
 import {
   DEFAULT_THEME, WAVEFORM, ZOOM_SLIDER, arrange, arrangedFor, barHandle, barMarks, barPlace, cancelGesture, createStage,
   createViewport, cursorOf, doubleClick, drawFrame, follow, keyContext, openMenu, playheadBeat, pointerDown, pointerLeave,
-  pointerMove, pointerUp, pressOf, scrollBy, scrollToBar, settle, showPlayhead, showSelection, tipAt, wheel, zoomTo,
+  pointerMove, pointerUp, pressOf, scrollToBar, settle, showPlayhead, showSelection, tipAt, wheel, zoomTo,
 } from '../src/index.ts';
 import type { Arranged, Peaks, PitchTrack, Playback, Press, Reaction, Scene, Stage, Viewport } from '../src/index.ts';
 
@@ -214,9 +214,9 @@ addEventListener('keydown', event => {
   const next = runKey(stage.editor, command, keyContext(stage, playback));
   if (next) run(next, command.do === 'resize' ? command.edge : undefined);
   else if (command.do === 'togglePlayback' && !event.repeat) togglePlay();
-  else if (command.do === 'scroll') setView(scrollBy(stage.view, command.pixels, scrollRange(stage.editor)));
-  else if (command.do === 'seek') {
-    playback = { ...playback, playheadMs: Math.max(0, playback.playheadMs + command.seconds * 1000) };
+  else if (command.do === 'seek' || command.do === 'step') {
+    const byMs = command.do === 'seek' ? command.seconds * 1000 : command.beats * 15_000 / stage.editor.chart.bpm;
+    playback = { ...playback, playheadMs: Math.max(0, playback.playheadMs + byMs) };
     setView(showPlayhead(stage.view, playheadBeat(stage, playback), scrollRange(stage.editor)));
   } else told.textContent = `The app's: ${command.do}`;
 });

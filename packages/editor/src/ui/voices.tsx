@@ -23,7 +23,7 @@ export function VoiceTools() {
     <div class="uke-group">
       <Show when={isToolShown('mic', state().hidden, state())}>
         <Tool
-          name={t('editor.mic')} label={<span class="uke-caption">{t('editor.mic')}</span>} icon="mic" keys="M" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
+          name={t('editor.mic')} label={<span class="uke-caption">{t('editor.mic')}</span>} icon="mic" keys="T" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
           onClick={() => void tool.toggleSinging()}
         />
         <Show when={state().singing}>
@@ -39,7 +39,7 @@ export function VoiceTools() {
         </Show>
         <Show when={state().hasSung}>
           <Tool
-            name={t('editor.sung_shown')} icon={state().sungShown ? 'shown' : 'hidden'} keys="Shift+M" on={state().sungShown}
+            name={t('editor.sung_shown')} icon={state().sungShown ? 'shown' : 'hidden'} keys="Shift+T" on={state().sungShown}
             onClick={() => tool.toggleSung()}
           />
           <Tool name={t('editor.sung_clear')} icon="clear" onClick={() => tool.clearSung()} />

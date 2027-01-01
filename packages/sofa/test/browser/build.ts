@@ -19,7 +19,7 @@ const read = (path: string) => readFileSync(resolve(packages, path), 'utf8');
 const readStyle = (path: string): string => read(path).replace(/^@import "(\.\/[^"]+)";$/gm, (_, part: string) => readStyle(`${dirname(path)}/${part}`));
 const needs: object = JSON.parse(read(`${own}/package.json`)).dependencies ?? {};
 const shown = [...Object.keys(needs).map(name => name.replace('@uk/', '')).filter(name => existsSync(resolve(packages, name, 'languages/en.json'))), own];
-const styles = [...['tokens', 'controls', 'layout'].map(name => `../apps/desktop/src/styles/${name}.css`), ...shown.map(name => `${name}/src/style.css`)];
+const styles = [...['tokens', 'controls', 'layout'].map(name => `../apps/desktop/src/styles/${name}.css`), ...shown.map(name => `${name}/src/style.css`).filter(path => existsSync(resolve(packages, path)))];
 const texts = Object.assign({}, ...shown.map(name => JSON.parse(read(`${name}/languages/en.json`))));
 const modules: Record<string, string> = {};
 

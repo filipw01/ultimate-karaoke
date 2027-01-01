@@ -1,7 +1,7 @@
 import { Show, createEffect, onSettled } from "solid-js";
 import { aboutOpen, attempt, openSettings, setView, view, workshop, workshopTheme } from "./app-state";
 import { commands } from "./bindings";
-import { Creator, CreatorPage, coversTable } from "./creator/creator";
+import { Creator, CreatorPage, coversTable, editorFills } from "./creator/creator";
 import { Fetching } from "./creator/fetching";
 import { WorkshopPage } from "./creator/panel";
 import { AllSongs } from "./creator/table";
@@ -85,7 +85,7 @@ export function App() {
   });
   return (
     <div class="app" data-view={view()} data-held={held() ? "true" : undefined}>
-      <Shell>
+      <Shell filled={editorFills()}>
         <Show when={view() === "sing"}>
           <Tv />
         </Show>

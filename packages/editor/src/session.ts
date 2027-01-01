@@ -39,6 +39,8 @@ import { menuFor, menuOfSelected } from './menus.ts';
 import type { Menu, MenuAction } from './menus.ts';
 import { MicrophoneUse } from './microphone.ts';
 import { noticeText } from './notices.ts';
+import { readPanels } from './panels.ts';
+import type { Panels } from './panels.ts';
 import { SILENT, makePlan } from './plan.ts';
 import { RecordTool } from './record.ts';
 import type { RecordState } from './record.ts';
@@ -86,6 +88,9 @@ export interface SessionState extends Sound, SongParts, VoicesState {
   /** Without what is being dragged right now. */
   readonly editor: EditorState;
   readonly playing: boolean;
+  /** Times the song's speed, below 0 backwards, while J or L winds it; else 0. Nothing is edited meanwhile. */
+  readonly shuttle: number;
+  readonly panels: Panels;
   readonly sound: 'loading' | 'ready' | 'failed';
   readonly has: ReadonlySet<Source>;
   readonly source: Source;
@@ -123,8 +128,11 @@ export interface KeyDown extends KeyPress {
 
 const SAVE_AFTER_MS = 800;
 const TRY_AGAIN_MS = 10_000;
+const CLOSE_WITHIN_MS = 2000;
 /** WebKitGTK can deliver one press of Space twice. */
 const ONE_PRESS_MS = 150;
+/** J and L, faster with every press. */
+const FASTEST_SHUTTLE = 8;
 /** Nobody taps faster. */
 const ONE_TAP_MS = 80;
 /** Loudness of the tones and the clicks beside the song's. */
@@ -133,7 +141,7 @@ const LONGEST_PITCH_MS = 2000;
 
 /** Commands that go on while the key is held; the others once for each press. */
 const REPEATS: ReadonlySet<KeyCommand['do']> = new Set([
-  'move', 'shiftPitch', 'resize', 'moveBoundary', 'nudgeFlag', 'nudgeBreak', 'nudgeCleanup', 'selectNext', 'extendSelection', 'scroll',
+  'move', 'step', 'shiftPitch', 'resize', 'moveBoundary', 'nudgeFlag', 'nudgeBreak', 'nudgeCleanup', 'selectNext', 'extendSelection',
   'seek', 'goToPlace', 'undo', 'redo', 'nextMatch',
 ]);
 
@@ -152,12 +160,12 @@ export async function openSession(options: SessionOptions): Promise<Session> {
   const engine = askingFirst(options.engine, downloads);
   const { id, host: { settings } } = options;
   const read = (key: string) => settings.read(key).catch(() => null);
-  const [data, flags, sessionNotes, view, hidden, backups, voices] = await Promise.all([
+  const [data, flags, sessionNotes, view, hidden, backups, voices, panels] = await Promise.all([
     engine.getEditorData(id), read(settingKeys.flags(id)), read(settingKeys.notes(id)), read(settingKeys.view(id)), read(settingKeys.hiddenTools),
-    read(settingKeys.backups), read(settingKeys.voices),
+    read(settingKeys.backups), read(settingKeys.voices), read(settingKeys.panels),
   ]);
   return new Session({ ...options, engine, downloads }, data, openChart(data, { flags, sessionNotes }), {
-    view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups), voices: readVoices(voices),
+    view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups), voices: readVoices(voices), panels: readPanels(panels),
   });
 }
 
@@ -198,6 +206,8 @@ export class Session {
   readonly #soundLoaded: Promise<void>;
   #soundWritten: Promise<void> = Promise.resolve();
   #lastSpace = -Infinity;
+  /** Where J or L began to wind at this speed. */
+  #shuttleFrom = { ms: 0, atMs: 0 };
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
   #saving: Promise<boolean> | null = null;
   #closed = false;
@@ -206,8 +216,8 @@ export class Session {
 
   constructor(
     { id, engine, downloads, audio, host, now = () => performance.now() }: SessionOptions & { readonly downloads: Downloads }, data: EditorData, editor: EditorState,
-    { view, hidden, backupRule, voices }: {
-      view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule']; voices: VoiceSettings;
+    { view, hidden, backupRule, voices, panels }: {
+      view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule']; voices: VoiceSettings; panels: Panels;
     },
   ) {
     this.#id = id;
@@ -227,7 +237,7 @@ export class Session {
     this.#clock = ask(STOPPED, Infinity, { playing: false, positionMs: playheadMs });
     const { zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome } = view;
     this.state = {
-      editor, playing: false, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
+      editor, playing: false, shuttle: 0, panels, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
       window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, record: null, menu: null, find: null,
       whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null, lyrics: null,
@@ -272,6 +282,8 @@ export class Session {
   #set(changes: Partial<SessionState>): void {
     const changed = Object.entries(changes).some(([key, value]) => this.state[key as keyof SessionState] !== value);
     if (!changed) return;
+    // What opens over the roll or listens needs the sound, or the keys that would stop it
+    if (this.state.shuttle && (changes.window || changes.menu || changes.record || changes.regenerate || changes.vibrato)) this.#endShuttle();
     this.state = { ...this.state, ...changes };
     for (const listener of this.#stateListeners) listener();
   }
@@ -333,6 +345,7 @@ export class Session {
 
   readonly pointer = {
     down: (press: Press): void => {
+      this.#endShuttle();
       this.closeMenu();
       this.#react(pointerDown(this.stage, this.playback, press, this.voices.trace()));
     },
@@ -408,9 +421,17 @@ export class Session {
     this.#storeView();
   }
 
+  /** Opens or closes what is beside the roll. */
+  togglePanel(name: keyof Panels): void {
+    const panels = { ...this.state.panels, [name]: !this.state.panels[name] };
+    this.#set({ panels });
+    this.#settings.write(settingKeys.panels, JSON.stringify(panels)).catch(() => {});
+  }
+
   /** Before each drawing: where the playhead is now, and the view along with it. */
   frame(): void {
     const now = this.#now();
+    if (this.state.shuttle) this.#wind(now);
     this.#clock = settled(this.#clock, now);
     const { playing, playheadMs } = momentAt(this.#clock, now);
     this.playback = { playing, playheadMs, metronome: this.state.metronome };
@@ -418,7 +439,7 @@ export class Session {
       this.#set({ playing });
       if (!playing) this.#storeView();
     }
-    if (!playing || this.stage.gesture) return;
+    if (!(playing || this.state.shuttle) || this.stage.gesture) return;
     const { view, editor } = this.stage;
     const followed = follow(view, playheadBeat(this.stage, this.playback), this.state.follow, scrollRange(editor), editor.loop);
     if (followed !== view) this.stage = { ...this.stage, view: followed };
@@ -549,6 +570,7 @@ export class Session {
   togglePlayback(): void {
     const { editor } = this.stage;
     if (this.record.recording) return this.record.stop(true);
+    if (this.state.shuttle) return this.#endShuttle();
     if (this.state.playing) {
       this.#clock = ask(this.#clock, this.#now(), { playing: false });
       this.#send(this.#audio.pause());
@@ -574,12 +596,56 @@ export class Session {
   }
 
   seek(ms: number, { scroll = true } = {}): void {
+    this.#endShuttle();
     const { editor, view } = this.stage;
     const positionMs = insideSong(editor, ms);
     this.#clock = ask(this.#clock, this.#now(), { playing: this.playback.playing, positionMs });
     if (this.state.sound === 'ready') this.#send(this.#audio.seek(positionMs));
     this.frame();
     if (scroll && !this.playback.playing) this.#setView(showPlayhead(view, playheadBeat(this.stage, this.playback), scrollRange(editor)));
+    this.#stageChanged();
+  }
+
+  /** -1: backwards, 1: on, each twice as fast with every press; 0 stops. On at the normal speed it simply plays. */
+  shuttle(direction: 1 | -1 | 0): void {
+    const now = this.state.shuttle || (this.state.playing ? 1 : 0);
+    if (direction === 0) return void (now && this.togglePlayback());
+    const next = now * direction > 0 ? Math.min(FASTEST_SHUTTLE, Math.abs(now) * 2) * direction : direction;
+    if (next === now) return;
+    if (next === 1) {
+      this.#endShuttle();
+      return this.togglePlayback();
+    }
+    const { pickMode } = this.stage.editor;
+    if (pickMode === 'gap' || pickMode === 'downbeat') return;
+    if (this.state.sound !== 'ready') return this.tell(this.state.sound === 'loading' ? 'editor.sound_loading' : 'editor.no_sound');
+    this.closeMenu();
+    this.change(endTyping);
+    if (this.state.playing) this.togglePlayback();
+    this.#shuttleFrom = { ms: this.playback.playheadMs, atMs: this.#now() };
+    this.#set({ shuttle: next });
+    this.frame();
+    this.#stageChanged();
+  }
+
+  /** The sound has one direction and goes no faster than the song: here the playhead moves, and is heard as if it were dragged. */
+  #wind(nowMs: number): void {
+    const { ms, atMs } = this.#shuttleFrom;
+    const wanted = ms + (nowMs - atMs) * this.state.shuttle;
+    const positionMs = insideSong(this.stage.editor, wanted);
+    this.#clock = ask(this.#clock, nowMs, { playing: false, positionMs, held: true });
+    this.#send(this.#audio.scrub(positionMs));
+    if (positionMs !== wanted) this.#endShuttle();
+  }
+
+  #endShuttle(): void {
+    if (!this.state.shuttle) return;
+    this.#set({ shuttle: 0 });
+    const { playheadMs } = momentAt(this.#clock, this.#now());
+    this.#clock = ask(this.#clock, this.#now(), { playing: false, positionMs: playheadMs });
+    this.#send(this.#audio.scrub(null));
+    this.playback = { ...this.playback, playheadMs };
+    this.#storeView();
     this.#stageChanged();
   }
 
@@ -646,7 +712,8 @@ export class Session {
     // An input method is at work: the key belongs to it
     if (press.isComposing || press.keyCode === 229) return false;
     const keys = keyName(press);
-    const { window, menu, find, playing } = this.state;
+    const { window, menu, find } = this.state;
+    const playing = this.state.playing || this.state.shuttle !== 0;
     if (this.record.recording) {
       if (press.repeat || (focus === 'button' && keys !== 'Escape')) return false;
       if (keys === 'Escape') this.record.stop(false);
@@ -660,6 +727,7 @@ export class Session {
     if (focus === 'slider' && keys.includes('Arrow')) return false;
 
     if (keys === 'Escape') {
+      if (this.state.shuttle) return this.#endShuttle(), true;
       if (this.stage.gesture) return this.pointer.cancel(), true;
       if (menu) return this.closeMenu(), true;
       if (find) return this.closeFind(), true;
@@ -695,7 +763,7 @@ export class Session {
 
   run(command: KeyCommand): void {
     this.closeMenu();
-    const { editor, view } = this.stage;
+    const { editor } = this.stage;
     const next = runKey(editor, command, keyContext(this.stage, this.playback));
     if (next) {
       this.change(() => next, { show: true, end: command.do === 'resize' ? command.edge : command.do === 'nudgeCleanup' && command.what === 'start' ? 'left' : undefined });
@@ -716,7 +784,11 @@ export class Session {
         const beat = nextPlace(editor, command.direction, playheadBeat(this.stage, this.playback), command.all);
         return this.seek(msAt(editor, beat));
       }
-      case 'scroll': return this.#setView(scrollBy(view, command.pixels, scrollRange(editor)));
+      case 'step': {
+        const beat = playheadBeat(this.stage, this.playback);
+        return this.seek(msAt(editor, command.beats > 0 ? Math.floor(beat + 0.001) + command.beats : Math.ceil(beat - 0.001) + command.beats));
+      }
+      case 'shuttle': return this.shuttle(command.direction);
       case 'toggleMic': return void this.voices.toggleSinging();
       case 'toggleMicTrail': return this.voices.toggleSung();
       case 'toggleVocalTrace': return this.voices.toggleTrace();
@@ -1171,7 +1243,10 @@ export class Session {
     this.record.close();
     this.microphone.close();
     this.#endMessages();
-    await this.#audio.close().catch(() => {});
+    // Closing is the only way out of the editor: a sound that hangs must not keep anybody in
+    let patience: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([this.#audio.close().catch(() => {}), new Promise(done => (patience = setTimeout(done, CLOSE_WITHIN_MS)))]);
+    clearTimeout(patience);
     return true;
   }
 

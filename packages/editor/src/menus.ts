@@ -87,8 +87,8 @@ function noteMenu(editor: EditorState, beat: number, { playheadBeat }: MenuConte
       ...(one ? entries(
         { text: { key: 'editor.play_pitch' }, keys: 'P', action: { command: { do: 'playPitch' } } },
         { text: { key: 'editor.split' }, keys: 'S', action: edit(e => splitNote(e, inside ? playheadBeat : beat)) },
-        { text: { key: 'editor.join_previous' }, keys: 'Shift+J', disabled: !mergePartner(editor, -1), action: { command: { do: 'merge', direction: -1 } } },
-        { text: { key: 'editor.join_next' }, keys: 'J', disabled: !mergePartner(editor, 1), action: { command: { do: 'merge', direction: 1 } } },
+        { text: { key: 'editor.join_previous' }, keys: 'Shift+G', disabled: !mergePartner(editor, -1), action: { command: { do: 'merge', direction: -1 } } },
+        { text: { key: 'editor.join_next' }, keys: 'G', disabled: !mergePartner(editor, 1), action: { command: { do: 'merge', direction: 1 } } },
         { text: { key: 'editor.vibrato_open' }, disabled: !!note.isRap || note.duration < 2, action: { vibrato: note.id } },
       ) : []),
       ...(isDuetChart(editor.chart.notes) ? singerParts(editor) : []),

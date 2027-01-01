@@ -19,6 +19,7 @@ import gap from '@material-symbols/svg-400/outlined/first_page.svg?raw';
 import goTo from '@material-symbols/svg-400/outlined/my_location.svg?raw';
 import hidden from '@material-symbols/svg-400/outlined/visibility_off.svg?raw';
 import keyboard from '@material-symbols/svg-400/outlined/keyboard.svg?raw';
+import inspector from '@material-symbols/svg-400/outlined/info.svg?raw';
 import left from '@material-symbols/svg-400/outlined/chevron_left.svg?raw';
 import loop from '@material-symbols/svg-400/outlined/repeat.svg?raw';
 import metronome from '@material-symbols/svg-400/outlined/timer.svg?raw';
@@ -42,6 +43,7 @@ import tap from '@material-symbols/svg-400/outlined/touch_app.svg?raw';
 import text from '@material-symbols/svg-400/outlined/edit_note.svg?raw';
 import tones from '@material-symbols/svg-400/outlined/piano.svg?raw';
 import tune from '@material-symbols/svg-400/outlined/tune.svg?raw';
+import tv from '@material-symbols/svg-400/outlined/tv.svg?raw';
 import undo from '@material-symbols/svg-400/outlined/undo.svg?raw';
 import up from '@material-symbols/svg-400/outlined/keyboard_arrow_up.svg?raw';
 import vocal from '@material-symbols/svg-400/outlined/graphic_eq.svg?raw';
@@ -53,9 +55,9 @@ import zoom from '@material-symbols/svg-400/outlined/zoom_in.svg?raw';
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  again, align, back, backup, clear, close, done, doneNext, down, downbeat, download, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, keyboard, left, loop, metronome, mic, muted, notes,
+  again, align, back, backup, clear, close, done, doneNext, down, downbeat, download, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, inspector, keyboard, left, loop, metronome, mic, muted, notes,
   pause, pitch, play, redo, remove, right, saved, search,
-  shown, spaces, start, sync, tags, tap, text, tones, tune, undo, up, vocal, volume, waiting, warning, waveform, zoom,
+  shown, spaces, start, sync, tags, tap, text, tones, tune, tv, undo, up, vocal, volume, waiting, warning, waveform, zoom,
 };
 
 export type IconName = keyof typeof ICONS;

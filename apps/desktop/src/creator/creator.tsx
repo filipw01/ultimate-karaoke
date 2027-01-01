@@ -1,5 +1,5 @@
 import { Show, createEffect, createMemo, onSettled } from "solid-js";
-import { attempt, workshop } from "../app-state";
+import { attempt, view, workshop } from "../app-state";
 import { commands, tauriEvents } from "../bindings";
 import { AddSongs } from "./add";
 import { EditorPage, startQuitting } from "./editor";
@@ -43,6 +43,9 @@ export function Creator() {
 
 /** In the table's place: the first use, or the song that is open. */
 export const coversTable = () => workshop() && (setupOpen() || editing() !== undefined);
+
+/** A song is open for editing and seen: it has the whole window, and only closing it leads back. */
+export const editorFills = () => view() === "workshop" && editing() !== undefined && coversTable() && !setupOpen();
 
 export function CreatorPage() {
   return (

@@ -1046,12 +1046,12 @@ html:not([data-sees-no-video]) .uke-video.open {
 /* Workshop. The roll and whole-song bar retain their own canvas coordinates. */
 .uk-editor {
   display: grid;
-  grid-template-columns: minmax(0,1fr) 18%;
+  grid-template-columns: minmax(0,1fr);
   grid-template-rows: auto 2em minmax(0,1fr) auto;
   box-sizing: border-box;
   min-width: 0;
-  gap: .55em;
-  padding: 1em 1.3em;
+  gap: .5em;
+  padding: .6em .8em;
   color: light-dark(#211d35,#fff);
   background: radial-gradient(60% 90% at 100% 0,light-dark(#ddd4ff,#24194a),transparent 70%),
     radial-gradient(50% 70% at 0 100%,light-dark(#c6eaff,#10314a),transparent 70%),light-dark(#f4f3fc,#0d0b1a);
@@ -1067,6 +1067,9 @@ html:not([data-sees-no-video]) .uke-video.open {
   --uke-ink: light-dark(white,#16122c);
   --uke-solid: light-dark(#241b49,white);
 }
+/* What is open beside the roll takes its room only then */
+.uk-editor:has(> .uke-side) { grid-template-columns: minmax(0,1fr) 18%; }
+.uk-editor:has(.uke-preview) { grid-template-columns: minmax(0,1fr) 24%; }
 .uke-waiting { grid-area: 1 / 1 / -1 / -1; }
 .uke-top { grid-area: 1 / 1 / 2 / -1; min-width: 0; }
 .uke-bar { grid-area: 2 / 1 / 3 / -1; height: auto; border: 0; border-radius: .5em; overflow: hidden; }
@@ -1128,8 +1131,13 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uk-editor .uke-toolbar .segments button { padding: .2em .55em; height: 1.95em; }
 .uk-editor .uke-toolbar .uke-number, .uk-editor .uke-toolbar .uke-choice { height: 2em; }
 .uke-toolbar .uke-play { width: 2.8em; }
+.uke-side { grid-area: 3 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .55em; }
+.uke-side > .uke-offer { flex: none; padding: .7em; border-radius: .65em; background: var(--uke-card); font-size: .92em; }
+.uke-preview { flex: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .65em; background: #0d0b1a; }
+.uke-preview canvas { display: block; width: 100%; height: 100%; }
+.uke-toolbar .uke-shuttle { position: static; flex: none; font-variant-numeric: tabular-nums; }
 .uke-inspector {
-  grid-area: 3 / 2;
+  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;

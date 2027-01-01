@@ -14,6 +14,8 @@ import { DownloadDialog } from './downloads.tsx';
 import { Roll } from './roll.tsx';
 import { Toast } from './toast.tsx';
 import { Inspector } from './inspector.tsx';
+import { Preview } from './preview.tsx';
+import { UsdbOffer } from './song.tsx';
 import { Toolbar } from './toolbar.tsx';
 import { Windows } from './windows.tsx';
 
@@ -163,7 +165,14 @@ function Open(props: EditorProps & { open: Session }) {
         <Toolbar />
       </div>
       <Roll canvas={element => (canvas = element)} onFrame={() => frames.forEach(run => run())} />
-      <Inspector />
+      {/* What USDB has asks for an answer, also where the inspector is closed */}
+      <Show when={state().panels.preview || state().panels.inspector || state().offered.length > 0}>
+        <div class="uke-side">
+          <Show when={state().panels.preview}><Preview /></Show>
+          <Show when={state().offered.length}><UsdbOffer /></Show>
+          <Show when={state().panels.inspector}><Inspector /></Show>
+        </div>
+      </Show>
       <Windows leaveAnyway={() => void session.close({ anyway: true }).then(gone)} />
       <DownloadDialog downloads={session.downloads} t={context.t} language={props.language} />
       <Show when={!state().window}><Toast /></Show>

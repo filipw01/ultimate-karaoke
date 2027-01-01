@@ -24,7 +24,8 @@
     "@uk/chart": "0.1.0",
     "@uk/editor-model": "0.1.0",
     "@uk/editor-view": "0.1.0",
-    "@uk/engine-client": "0.1.0"
+    "@uk/engine-client": "0.1.0",
+    "@uk/game-view": "0.1.0"
   },
   "peerDependencies": {
     "@solidjs/web": "2.0.5",

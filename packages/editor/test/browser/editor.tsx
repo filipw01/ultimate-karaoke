@@ -19,7 +19,7 @@ setInterval(() => audio.tick(), 50);
 
 const show = (withPreview: boolean) => render(() => (
   <Editor
-    session="song" engine={engine} audio={audio} language="en" t={(key, ...args) => TEXTS[key].replace(/\{(\d)\}/g, (_, i) => String(args[i]))}
+    session="song" engine={engine} audio={audio} language="en" t={(key, ...args) => TEXTS[key].replace(/\{(\d)\}/g, (placeholder, i) => String(args[i] ?? placeholder))}
     host={{ close() {}, settings: memorySettings(), ...(withPreview && { videoPreview: video }) }}
   />
 ), document.getElementById('app')!);

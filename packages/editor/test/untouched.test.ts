@@ -55,7 +55,7 @@ async function lookAround(session: Session, key: (keys: string) => boolean, pass
   session.menu();
   session.closeMenu();
   session.pointer.move(pointAt(session, 30, 60));
-  for (const keys of ['Tab', 'L', 'L', 'Mod+F', 'Escape', 'Mod+G', 'Escape', 'Mod+B', 'Escape', 'E', 'Escape', '9', '0', '.', 'Mod+C', 'Escape', 'Escape', 'ArrowRight', 'M', 'Shift+M', 'V', 'Shift+V', 'V']) key(keys);
+  for (const keys of ['Tab', 'R', 'R', 'J', 'K', 'L', 'K', 'Mod+F', 'Escape', 'Mod+G', 'Escape', 'Shift+B', 'Escape', 'E', 'Escape', '9', '0', '.', 'Mod+C', 'Escape', 'Escape', 'ArrowRight', 'T', 'Shift+T', 'V', 'Shift+V', 'V']) key(keys);
   for (const window of Object.keys(WINDOWS) as WindowName[]) {
     session.openWindow(window);
     await pass(40);

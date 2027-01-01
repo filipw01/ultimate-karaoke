@@ -25,7 +25,7 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Set START and END** — where the game starts and stops playing
 - **Find** (Ctrl/Cmd+F) — search for a syllable
 - **Toolbar layout** — hide the tools you don't need on small screens
-- **Grid alignment** (Ctrl+B) — snap the entire beat grid to match the audio
+- **Grid alignment** (Shift+B) — snap the entire beat grid to match the audio
 - **GAP adjustment** (Ctrl+G) — click any grid line to set the GAP position
 - **BPM tapper** — tap the beat in a modal (click or press Enter) to measure BPM; shows live BPM with apply buttons for 1×–8× multipliers; play/pause and jump-to-GAP controls included; metronome muted while tapper is open
 - **Text editor** — edit raw Ultrastar content with live preview

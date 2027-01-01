@@ -30,7 +30,7 @@ function marks({ session }: Opened, tolerance: Tolerance): Record<string, number
 
 /** Sings the song from its start to the end of the chart. */
 async function sing(o: Opened): Promise<void> {
-  o.key('M');
+  o.key('T');
   await settle();
   o.session.seek(0);
   o.session.togglePlayback();
@@ -64,13 +64,13 @@ describe('singing along', () => {
     await sing(o);
     let scene = o.session.scene(DEFAULT_THEME);
     assert.deepEqual([scene.hollow, scene.mic, scene.tolerance], [true, o.session.voices.sung, 3]);
-    o.key('M');
+    o.key('T');
     await settle();
     scene = o.session.scene(DEFAULT_THEME);
     assert.deepEqual([scene.hollow, scene.mic, o.audio.openMic], [false, o.session.voices.sung, null]);
-    o.key('Shift+M');
+    o.key('Shift+T');
     assert.equal(o.session.scene(DEFAULT_THEME).mic, null);
-    o.key('Shift+M');
+    o.key('Shift+T');
     o.session.voices.clearSung();
     assert.deepEqual([o.session.scene(DEFAULT_THEME).mic, o.session.state.hasSung], [null, false]);
   });
@@ -100,7 +100,7 @@ describe('singing along', () => {
     await sing(o);
     const before = [...o.session.voices.sung.timesMs];
     o.session.seek(1000);
-    o.key('Shift+L');
+    o.key('R');
     await sing(o);
     assert.deepEqual(o.session.voices.sung.timesMs, before);
 
@@ -112,7 +112,7 @@ describe('singing along', () => {
 
   test('what belongs to the user is kept for all songs; what isn\'t ours is ignored', async () => {
     const o = await openToSing(({ audio }) => audio.mics.push({ id: 'right|USB mic', name: 'Right', isDefault: false }));
-    o.key('M');
+    o.key('T');
     await settle();
     await o.session.voices.chooseMicrophone('right|USB mic');
     o.session.voices.setGain(1.5);
@@ -124,7 +124,7 @@ describe('singing along', () => {
       audio.mics.push({ id: 'right|USB mic', name: 'Right', isDefault: false });
       settings.values.set(settingKeys.voices, kept);
     });
-    again.key('M');
+    again.key('T');
     await settle();
     assert.deepEqual([again.audio.openMic, again.audio.gain, again.session.state.tolerance], ['right|USB mic', 1.5, 1]);
     for (const foreign of [null, 'x', '[]', 'null', '{"micId":7,"micGain":9,"tolerance":4,"pitchLine":"yes"}']) {
@@ -134,18 +134,18 @@ describe('singing along', () => {
 
   test('no microphone, one that doesn\'t open, one that is pulled out', async () => {
     const none = await openToSing(({ audio }) => (audio.mics = []));
-    none.key('M');
+    none.key('T');
     await settle();
     assert.deepEqual([none.session.state.singing, none.toast()], [false, 'No microphone is connected']);
 
     const refused = await openToSing();
     refused.audio.failure = 'It is busy';
-    refused.key('M');
+    refused.key('T');
     await settle();
     assert.deepEqual([refused.session.state.singing, refused.session.state.micOpen, refused.toast()], [false, 'no', "The microphone doesn't open: It is busy"]);
 
     const pulled = await openToSing(({ audio }) => audio.mics.push({ id: 'built-in', name: 'Built-in', isDefault: false }));
-    pulled.key('M');
+    pulled.key('T');
     await settle();
     pulled.audio.unplug('left|USB mic');
     await settle();
@@ -157,7 +157,7 @@ describe('singing along', () => {
 
   test('switched on and off quickly, it ends as it was asked last; a closed song has no microphone', async () => {
     const o = await openToSing();
-    for (let i = 0; i < 3; i++) o.key('M');
+    for (let i = 0; i < 3; i++) o.key('T');
     await settle();
     assert.equal(o.audio.openMic, 'left|USB mic');
     assert.equal(await o.session.close(), true);
@@ -182,7 +182,7 @@ describe('the singer\'s voice', () => {
     o.key('Shift+V');
     assert.deepEqual([o.session.scene(DEFAULT_THEME).voice, o.session.scene(DEFAULT_THEME).hollow], [null, true]);
     o.key('Shift+V');
-    o.key('M');
+    o.key('T');
     await settle();
     assert.deepEqual([o.session.scene(DEFAULT_THEME).voice, o.session.state.tracing, o.session.state.singing], [null, false, true]);
     o.key('V');

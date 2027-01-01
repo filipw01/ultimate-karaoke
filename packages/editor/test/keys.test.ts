@@ -153,12 +153,12 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     o.key('S');
     assert.deepEqual([o.notes().slice(3, 5).map(n => n.slice(0, 9)), o.session.state.menu], [['* 12 2 64', '* 14 2 64'], null]);
   }),
-  'Note Actions | J': note(o => {
-    o.key('J');
+  'Note Actions | G': note(o => {
+    o.key('G');
     assert.match(o.notes()[3]!, /^\* 12 12 /);
   }),
-  'Note Actions | Shift+J': note(o => {
-    o.key('Shift+J');
+  'Note Actions | Shift+G': note(o => {
+    o.key('Shift+G');
     assert.equal(o.notes().filter(n => !n.startsWith('-')).length, 4);
   }),
   'Note Actions | P': note(o => {
@@ -195,8 +195,8 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     await o.pass(40);
     assert.equal(o.engine.calls.at(-1), 'save');
   }),
-  'Tools & Modes | Ctrl/Cmd+B': song(o => {
-    o.key('Mod+B');
+  'Tools & Modes | Shift+B': song(o => {
+    o.key('Shift+B');
     assert.equal(o.session.state.editor.aligning, true);
   }),
   'Tools & Modes | Ctrl/Cmd+G': song(o => {
@@ -213,15 +213,15 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     await o.pass(200);
     assert.equal(o.session.state.playing, false);
   }),
-  'Tools & Modes | L': song(o => {
-    o.key('L');
+  'Tools & Modes | R': song(o => {
+    o.key('R');
     assert.ok(o.session.state.editor.loop);
     assert.match(o.audio.calls.at(-1)!, /^loop \d/);
-    o.key('L');
+    o.key('R');
     assert.equal(o.audio.calls.at(-1), 'loop off');
   }),
-  'Tools & Modes | M': song(async o => {
-    o.key('M');
+  'Tools & Modes | T': song(async o => {
+    o.key('T');
     await o.pass(40);
     assert.deepEqual([o.session.state.singing, o.audio.openMic], [true, 'left|USB mic']);
   }),
@@ -234,7 +234,7 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     assert.ok(o.session.state.metronome && o.audio.plan!.clicks.length > 10);
   }),
   'Tools & Modes | Escape': note(o => {
-    o.key('L');
+    o.key('R');
     o.key('Mod+G');
     o.key('Escape');
     assert.deepEqual([o.session.state.editor.pickMode, selected(o)], [null, ['world']]);
@@ -260,17 +260,17 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     o.key('Shift+ArrowRight');
     assert.equal(seconds(o), 16.1);
   }),
-  'During Playback | L': playing(o => {
-    o.key('L');
+  'During Playback | R': playing(o => {
+    o.key('R');
     assert.ok(o.session.state.editor.loop);
   }),
-  'During Playback | M': playing(async o => {
-    o.key('M');
+  'During Playback | T': playing(async o => {
+    o.key('T');
     await o.pass(40);
     assert.deepEqual([o.session.state.singing, o.session.state.playing], [true, true]);
   }),
   'During Playback | Escape': playing(o => {
-    o.key('L');
+    o.key('R');
     o.key('Escape');
     assert.equal(o.session.state.editor.loop, null);
   }),
@@ -295,7 +295,7 @@ describe('keys', () => {
     assert.equal(o.key('Delete', 'text'), false);
     assert.equal(o.key('Space', 'button'), false);
     assert.equal(o.key('ArrowLeft', 'slider'), false);
-    assert.equal(o.key('L', 'slider'), true);
+    assert.equal(o.key('R', 'slider'), true);
   });
 
   test('Space once for each press, also where the web view delivers it twice', async () => {
@@ -331,10 +331,95 @@ describe('keys', () => {
 
   test('a letter as another keyboard layout types it', async () => {
     const o = await open();
-    o.session.keyDown({ key: 'l', code: 'KeyN', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false,
+    o.session.keyDown({ key: 'r', code: 'KeyN', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false,
       isComposing: false, keyCode: 0, timeStamp: 9999 }, 'page');
     assert.ok(o.session.state.editor.loop);
   });
+});
+
+describe('J, K and L', () => {
+  const at = (o: Opened) => Math.round(o.session.playback.playheadMs / 50) * 50;
+
+  test('L plays, then winds on twice as fast with every press; K stops there', async () => {
+    const o = await open();
+    o.key('L');
+    await o.pass(200);
+    assert.deepEqual([o.session.state.playing, o.session.state.shuttle, o.audio.calls.at(-1)], [true, 0, 'play']);
+    o.key('L');
+    await o.pass(40);
+    assert.deepEqual([o.session.state.playing, o.session.state.shuttle], [false, 2]);
+    const from = at(o);
+    await o.pass(1000);
+    assert.equal(at(o) - from, 2000);
+    assert.match(o.audio.calls.at(-1)!, /^scrub \d/);
+    for (let i = 0; i < 4; i++) o.key('L');
+    assert.equal(o.session.state.shuttle, 8);
+    await o.pass(20);
+    o.key('K');
+    const stopped = at(o);
+    assert.deepEqual([o.session.state.shuttle, o.audio.calls.at(-1)], [0, 'scrub end']);
+    await o.pass(1500);
+    assert.deepEqual([at(o), o.session.state.playing], [stopped, false]);
+  });
+
+  test('J goes back, from wherever it plays, and stops at the beginning', async () => {
+    const o = await open();
+    o.session.seek(10_000);
+    o.key('J');
+    await o.pass(1000);
+    assert.equal(at(o), 9000);
+    o.key('J');
+    await o.pass(1000);
+    assert.equal(at(o), 7000);
+    o.key('L');
+    await o.pass(200);
+    assert.deepEqual([o.session.state.playing, o.session.state.shuttle], [true, 0], 'L turns round and plays');
+    for (let i = 0; i < 4; i++) o.key('J');
+    await o.pass(3000);
+    assert.deepEqual([at(o), o.session.state.shuttle, o.session.state.playing], [0, 0, false]);
+  });
+
+  test('a held key counts once, K alone does nothing, and Space, Esc, a jump and the pointer end it', async () => {
+    const o = await open();
+    o.key('K');
+    assert.equal(o.audio.calls.includes('play'), false);
+    for (const end of [() => o.key('Space'), () => o.key('Escape'), () => o.session.seek(20_000), () => o.session.pointer.down(pointAt(o.session, 30, 70)), () => o.key('Mod+F') && o.session.openWindow('tap')]) {
+      o.session.openWindow(null);
+      o.session.seek(20_000);
+      o.key('J');
+      o.key('J', 'page', { repeat: true });
+      assert.equal(o.session.state.shuttle, -1);
+      end();
+      assert.equal(o.session.state.shuttle, 0);
+      assert.equal(o.audio.calls.includes('scrub end'), true);
+      o.session.pointer.cancel();
+      await o.pass(200);
+      assert.equal(o.session.state.playing, false);
+      o.audio.calls.length = 0;
+    }
+  });
+
+  test('nothing is edited meanwhile, but flags can be put', async () => {
+    const o = await open();
+    click(o, 'world');
+    o.session.seek(20_000);
+    o.key('J');
+    await o.pass(100);
+    o.key('Delete');
+    o.key('M');
+    assert.deepEqual([o.notes().length, o.session.state.editor.flags.length, o.session.state.shuttle], [6, 1, -1]);
+  });
+});
+
+test('with nothing selected the arrows move the playhead: a beat, with Shift a second', async () => {
+  const o = await open();
+  o.session.seek(3020);
+  const steps = [];
+  for (const keys of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'Shift+ArrowRight', 'Shift+ArrowLeft']) {
+    o.key(keys);
+    steps.push(Math.round(o.session.playback.playheadMs));
+  }
+  assert.deepEqual(steps, [3050, 3100, 3050, 4050, 3050]);
 });
 
 describe('the help window', () => {
@@ -342,7 +427,7 @@ describe('the help window', () => {
   test('has every key of the editor, and no other', () => {
     const known = KEY_MAP.filter(b => (b.place ?? 'editor') === 'editor').flatMap(b => b.keys);
     // With another modifier they do the same, or what the same key does to a note
-    const second = new Set(['Shift+L', 'Shift+D', 'Shift+E', 'Shift+P', 'Mod+ArrowUp', 'Mod+ArrowDown', 'Mod+Shift+ArrowUp', 'Mod+Shift+ArrowDown']);
+    const second = new Set(['Shift+D', 'Shift+E', 'Shift+P', 'Mod+ArrowUp', 'Mod+ArrowDown', 'Mod+Shift+ArrowUp', 'Mod+Shift+ArrowDown']);
     assert.deepEqual([...new Set(known)].filter(keys => !second.has(keys) && !listed.includes(keys)), []);
     assert.deepEqual(listed.filter(keys => !known.includes(keys)), []);
   });

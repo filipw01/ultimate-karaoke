@@ -22,6 +22,12 @@ export function addFlag(state: EditorState, beat: number, step = 1): EditorState
   });
 }
 
+/** M: a flag at the playhead. What is selected stays selected, and two presses at one beat make one flag. */
+export function addFlagHere(state: EditorState, beat: number): EditorState {
+  if (state.flags.some(f => f.beat === Math.round(beat))) return state;
+  return { ...addFlag(state, beat), selection: state.selection };
+}
+
 /** A flag to a beat, inside the song. */
 export function moveFlag(state: EditorState, id: number, beat: number): EditorState {
   const { first, last } = songBeats(state);
@@ -54,7 +60,7 @@ export function setSessionNotes(state: EditorState, sessionNotes: string): Edito
 
 export const MIN_LOOP_BEATS = 10;
 
-/** L: the loop off, or a new one of a quarter note at the playhead, or in the middle of the view without it there. */
+/** R: the loop off, or a new one of a quarter note at the playhead, or in the middle of the view without it there. */
 export function toggleLoop(state: EditorState, playheadBeat: number, visible: { from: number; to: number }): EditorState {
   if (state.loop) return clearLoop(state);
   const inView = playheadBeat >= visible.from && playheadBeat <= visible.to;

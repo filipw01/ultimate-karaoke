@@ -127,6 +127,19 @@
   min-width: 0;
 }
 
+/* The note editor has the whole window; closing it brings the row and the foot back */
+.shell[data-filled] > :is(.places, .foot) {
+  display: none;
+}
+
+.shell[data-filled] > .place {
+  inset: 0;
+}
+
+.shell[data-filled] .workshop-place {
+  border-radius: 0;
+}
+
 /* Only this one: a window in a page may have a `.foot` of its own */
 .shell > .foot {
   position: absolute;

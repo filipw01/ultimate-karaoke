@@ -111,7 +111,7 @@ describe('a silenced part is sung again', () => {
     void o.session.record.start();
     await o.pass(4200);
     const { editor } = o.session.state;
-    for (const keys of ['L', 'M', 'Mod+Z', 'ArrowUp', 'Delete', '9']) assert.equal(o.key(keys), true, keys);
+    for (const keys of ['L', 'J', 'M', 'Mod+Z', 'Delete', '9']) assert.equal(o.key(keys), true, keys);
     assert.deepEqual([o.session.state.editor, record(o)?.phase], [editor, 'recording']);
     o.key('Space');
     await o.pass(40);
@@ -201,7 +201,7 @@ describe('a silenced part is sung again', () => {
   test('singing along and recording don\'t share the microphone', async () => {
     const o = await openToRecord();
     o.session.record.close();
-    o.key('M');
+    o.key('T');
     await settle();
     assert.equal(o.session.state.singing, true);
     o.session.record.open(o.id);

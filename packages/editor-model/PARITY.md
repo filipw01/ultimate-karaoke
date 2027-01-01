@@ -30,8 +30,8 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Stay inside the song; a group keeps its distances | model | `moveNotes` `songBeats` | `edit: a group stops at the ends of the song, and keeps its distances` | ✔ |
 | Resize right and left edge: drag, Ctrl+←/→, Ctrl+Shift+←/→ | model, view | `resizeNote` `hitAt` `pointerMove` | `edit: resizing`, `view/hit: a note's body and its edges, five pixels wide`, `view/gestures: of one note` | ✔ `editor/keys: Ctrl/Cmd+Shift+←/→` |
 | Move the boundary of two touching notes: drag, Shift+Alt+←/→ | model, view | `moveBoundary` `touchingPair` `hitAt` `pointerMove` | `edit: the boundary of two notes that touch; both keep a beat`, `view/hit: where two selected notes touch, at the height of either`, `view/gestures: where two selected notes touch, both` | ✔ `editor/keys: Shift+Option+→` |
-| Split: S (at the playhead), menu | model | `splitNote` | `edit: splitting`, `keymap: S splits at the playhead inside the note, else in the middle` | ✔ `editor/keys: S`, `editor/parts: of one note` |
-| Merge with the next or previous note: J, Shift+J, menu | model | `mergeNote` `mergePartner` | `edit: merging` | ✔ `editor/keys: J`, `editor/keys: Shift+J` |
+| Split: S or Ctrl+B (at the playhead), menu | model | `splitNote` | `edit: splitting`, `keymap: S and Mod+B split at the playhead inside the note, else in the middle` | ✔ `editor/keys: S`, `editor/parts: of one note` |
+| Merge with the next or previous note: G, Shift+G, menu | model | `mergeNote` `mergePartner` | `edit: merging` | ✔ `editor/keys: G`, `editor/keys: Shift+G` |
 | Delete: Delete, Backspace, menu | model | `deleteNotes` `deleteSelected` | `edit: deletes notes and line breaks; ids aren't used again` | ✔ `editor/keys: Delete / Backspace` |
 | New note: N under the mouse, menu on an empty place | model, view, app | `insertNote` `keyContext` `openMenu` | `edit: a new note: "word", four beats, selected`, `keymap: N puts a note under the mouse`, `view/gestures: what the keys need to know` | ✔ `editor/session: a press elsewhere closes it; its entries run commands` |
 | New note from the vocal trace: right-click on a frame | model, view, app | `noteFromTrace` `insertNote` `menuTargetAt` | `edit: from the vocal trace: the stretch with the pitch that was clicked`, `view/hit: the menu offers the note of the whole stretch` | ✔ `editor/voices: a note is made from the trace where it is clicked`. Differs: a pause in the singing ends the stretch |
@@ -99,7 +99,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Tapper: play/pause, jump to GAP, metronome muted meanwhile | app, audio | | | ✔ `editor/timing: the metronome is silent meanwhile` |
 | GAP: button or Ctrl+G, then a click on a grid line | model, view | `togglePick` `pick` `setGap` `pointerDown` `settle` `drawFrame` | `timing: GAP`, `timing: picking on the canvas`, `view/gestures: GAP snaps to the grid; the view keeps its moment`, `view/draw: what a click would pick` | ✔ `editor/keys: Ctrl/Cmd+G`, `editor/timing: GAP, START and END` |
 | Grid lines; snapping depends on the zoom | model, view | `gridStep` `snapTo` `beatsPerQuarter` `stepOf` `drawFrame` | `timing: the grid on the screen`, `view/viewport: what the pointer snaps to depends on the zoom`, `view/draw: the grid` | ✔ |
-| Grid alignment: Ctrl+B shows the downbeat diamonds, drag one | model, view | `toggleAlign` `alignGrid` `downbeatBeat` `pointerDown` `drawFrame` | `timing: grid alignment`, `view/hit: the downbeat markers, while they are shown: with grid alignment, or the metronome and a downbeat`, `view/gestures: a downbeat marker is dragged freely; let go, the grid and GAP move`, `view/draw: the downbeat markers, while they can be dragged, where they are dragged to` | ✔ `editor/keys: Ctrl/Cmd+B` |
+| Grid alignment: Shift+B shows the downbeat diamonds, drag one | model, view | `toggleAlign` `alignGrid` `downbeatBeat` `pointerDown` `drawFrame` | `timing: grid alignment`, `view/hit: the downbeat markers, while they are shown: with grid alignment, or the metronome and a downbeat`, `view/gestures: a downbeat marker is dragged freely; let go, the grid and GAP move`, `view/draw: the downbeat markers, while they can be dragged, where they are dragged to` | ✔ `editor/keys: Shift+B` |
 | Downbeat: pick it on the canvas | model, view | `pickDownbeat` `togglePick` `pointerDown` `drawFrame` | `timing: a picked beat starts the measures`, `view/draw: what a click would pick` | ✔ `editor/timing: the downbeat; closing its panel cancels the choice and leaves the others` |
 | Time signature, speed ×2 ÷2, reset | model | `setMetronome` `metronomeIntervals` `resetDownbeat` | `timing: downbeat and metronome` | ✔ demo |
 | `#DOWNBEATOFFSET`, `#METRONOME…` kept in the file | model | `saveRequest` `openChart` | `files: headers: START, END and the downbeat only if they are set`, `files: the downbeat: anchor (0 too), time signature, speed` | ✔ |
@@ -112,9 +112,9 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 
 | Feature | Kind | Command | Tests | Editor |
 |---|---|---|---|---|
-| Flags: add (menu), drag, ←/→, delete; kept with the song | model, view, app | `addFlag` `moveFlag` `nudgeFlag` `deleteFlag` `flagsJson` `pointerMove` `drawFrame` | `markers: flags`, `files: flags and session notes the app kept; ids never meet`, `view/gestures: a flag; that is no undo step`, `view/draw: GAP, START, END, flags` | ✔ `editor/session: flags and notes the app kept, and hidden tools` |
+| Flags: add (M at the playhead, menu), drag, ←/→, delete; kept with the song | model, view, app | `addFlag` `addFlagHere` `moveFlag` `nudgeFlag` `deleteFlag` `flagsJson` `pointerMove` `drawFrame` | `markers: flags`, `files: flags and session notes the app kept; ids never meet`, `view/gestures: a flag; that is no undo step`, `view/draw: GAP, START, END, flags` | ✔ `editor/session: flags and notes the app kept, and hidden tools` |
 | Session notes, kept with the song | model, app | `setSessionNotes` `unsaved` | `markers: session notes` | ✔ `editor/session: flags and session notes go to the app, not to the engine` |
-| Loop: L, button, Ctrl+drag on the ruler, handles | model, view | `toggleLoop` `setLoop` `moveLoopEdge` `clearLoop` `pointerDown` `pointerMove` `drawFrame` | `markers: the loop`, `view/gestures: the loop`, `view/draw: the loop, with a handle at the top and on the ruler of each end` | ✔ `editor/keys: L` |
+| Loop: R, button, Ctrl+drag on the ruler, handles | model, view | `toggleLoop` `setLoop` `moveLoopEdge` `clearLoop` `pointerDown` `pointerMove` `drawFrame` | `markers: the loop`, `view/gestures: the loop`, `view/draw: the loop, with a handle at the top and on the ruler of each end` | ✔ `editor/keys: R` |
 | Playback goes round in the loop | audio | `loopMs` | | ✔ `editor/clock: in a loop it goes round; from behind it doesn't jump in` |
 | `,` `.` to song start, GAP, loop, START, END; with Shift also line breaks, flags, cleanup | model, audio | `nextPlace` | `markers: places` | ✔ |
 | ⚠ button: the next problem | model, view, app | `nextProblem` `showSelection` | `markers: the next problem`, `view/viewport: what the arrow keys move stays on the screen` | ✔ `editor/session: the next problem: selected, seen, told, the playhead there` |
@@ -180,9 +180,9 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Source: vocals, edited, full mix | audio, app | | | ✔ `editor/session: a song without vocals plays the full mix` |
 | Volume, mute the vocals | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
 | MIDI tones: 9; in a duet of one singer or both | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
-| Microphone: M, level, gain, choice of device | audio, app | | | ✔ `editor/voices: what belongs to the user is kept for all songs; what isn't ours is ignored`, `editor/voices: no microphone, one that doesn't open, one that is pulled out` |
+| Microphone: T, level, gain, choice of device | audio, app | | | ✔ `editor/voices: what belongs to the user is kept for all songs; what isn't ours is ignored`, `editor/voices: no microphone, one that doesn't open, one that is pulled out` |
 | Your pitch on the notes, hits, tolerance ±1/2/3 | audio, view | `drawFrame` `sungBlocks` | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's`, `view/sung: what is sung on the notes` | ✔ `editor/voices: the same voice gives the same trail and the same result, and nothing in the song changes`. Differs: the pitch is the one the game would score, smoothed and whole, from the core |
-| Sung blocks: show (Shift+M), clear, export | view, app | `drawFrame` draws the tracks it is given; clear and export are the editor's | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's` | ✔ `editor/voices: the notes are hollow and the trail is drawn while it is on; switched off, the trail stays until it is cleared`, `editor/voices: what is sung again takes the place of what was there, also round after round in a loop`. `editor/voices: what was sung is exported with each note and every pitch; the song stays as it is`. Not built: the raw dots, which nothing switched on. The file has no clarity and no recording, since the page has neither |
+| Sung blocks: show (Shift+T), clear, export | view, app | `drawFrame` draws the tracks it is given; clear and export are the editor's | `view/draw: the microphone: its tolerance, nothing between the notes, not on the other singer's` | ✔ `editor/voices: the notes are hollow and the trail is drawn while it is on; switched off, the trail stays until it is cleared`, `editor/voices: what is sung again takes the place of what was there, also round after round in a loop`. `editor/voices: what was sung is exported with each note and every pitch; the song stays as it is`. Not built: the raw dots, which nothing switched on. The file has no clarity and no recording, since the page has neither |
 | Vocal trace: V; show (Shift+V), clear | audio, view, app | `noteFromTrace` uses its frames `drawFrame` `tracedPitchAt` | `view/draw: the voice: hits on the note in any octave, misses where they were sung; what looks the same is one block`, `view/hit: what is sung on a note can be heard, not what is sung between them` | ✔ `editor/voices: the trace is worked out once, drawn in the octave of the notes, and singing along ends it`, `editor/voices: from the edited vocals it goes back to the mix`. Differs: the whole song at once and not while it plays, so there is nothing to clear |
 | Pitch line of the whole song, kept by the engine | audio or engine, view | `drawFrame` | `view/draw: the pitch line: what was sung, only on the screen` | ✔ `editor/voices: the pitch line stays on for the next song; what was sung again has its own`. Differs: the core works it out when it is needed, the engine doesn't keep it |
 | "MIC" and "VOCAL" badge | app | | | ✔ demo |
@@ -198,7 +198,8 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Bottom bar: scroll, loop, playhead, flags, where each singer sings, problems | model, view, app | `scrollRange` `barHandle` `scrollToBar` `barPlace` `barMarks` | `view: the beats to scroll through`, `view/bar: the handle is the middle of the view: zooming doesn't move it`, `view/bar: a press on the bar brings that place to the middle, as far as the song goes`, `view/bar: what is marked on it` | ✔ demo |
 | Follow the playhead or stay | view | `follow` | `view/viewport: following the playhead` | ✔ `editor/session: the playhead goes on at once and follows the sound; the view turns the page` |
 | A moved note stays on the screen; scrolling at the edges while dragging | view | `showSelection` `scrollAtEdge` | `view/viewport: what the arrow keys move stays on the screen`, `view/viewport: at the edges while dragging: faster further out`, `view/gestures: beyond the edge the view scrolls and the note comes along, also when only that is repeated` | ✔ |
-| ←/→ with nothing selected scroll | view | `scrollBy` | `view/viewport: from the song's start to its end` | ✔ |
+| ←/→ with nothing selected move the playhead a beat, with Shift a second | model, app | `lookUpKey` | `keymap: the arrows` | ✔ `editor/keys: with nothing selected the arrows move the playhead: a beat, with Shift a second` |
+| J, K, L wind, stop and play, as in DaVinci Resolve | model, app | `lookUpKey` | `keymap: what the view has to do is left to it` | ✔ `editor/keys: L plays, then winds on twice as fast with every press; K stops there` |
 | Menus: note, line break, group, flag, range, waveform, empty place | view, app | `openMenu` `menuTargetAt` | `view/hit: what a menu is for` | ✔ `editor/parts: menus` |
 | Toolbar layout: hide tools | app | `EDITOR_TOOLS` (packages/chart) | | ✔ `editor/session: the toolbar's layout is kept for all songs`, `editor/parts: a hidden tool shows while it is in use` |
 | Help window | app | `KEY_MAP` can fill its list | | ✔ `editor/keys: has every key of the editor, and no other` |
@@ -284,8 +285,8 @@ Besides the rows above:
 | Audio and artwork | ✔ |
 
 `shortcuts.md`: every row is ticked; `packages/editor/test/keys.test.ts` has a check for each one, in the document's words.
-Only ← and → with nothing selected scroll instead of seeking, on purpose: the
-document is wrong there. They seek while the song plays.
+Only ← and → with nothing selected go by a beat or a second while paused, as a frame and a second in DaVinci Resolve. They
+seek by 5 s or 1 s while the song plays.
 
 By hand, in the app:
 
@@ -333,7 +334,7 @@ The earlier one was wrong here; each has a test for the new behaviour.
 - `#DOWNBEATOFFSET` is only written when it is set (every saved chart got one). Reset removes it; picking changes it.
 - A downbeat at beat 0 is read. A BPM change doesn't make one. Between two beats it is saved with two decimals.
 - The loop stays at its moment when BPM or GAP change.
-- Ctrl+B shows the downbeat diamonds, also without the metronome and without a downbeat set. It didn't before, although the docs have the shortcut.
+- Shift+B shows the downbeat diamonds, also without the metronome and without a downbeat set. It didn't before, although the docs have the shortcut.
 - `#GAP:0` and a removed `#END` in the text view count.
 - Headers with other characters in their name (`##VIDEO:`) are kept.
 
@@ -363,8 +364,9 @@ The earlier one was wrong here; each has a test for the new behaviour.
 
 ## As today
 
-- ←/→ with nothing selected scroll while paused and seek while playing. `shortcuts.md` and the help say they always seek:
-  the docs are wrong, not the editor.
+- ←/→ with nothing selected move the playhead by a beat (Shift: a second) while paused and by 5 s (1 s) while playing.
+- Where DaVinci Resolve has a key for the same thing, it is that one (owner, 2027-01-01): J K L wind, M puts a flag, Ctrl+B splits.
+  So joining went to G, the loop to R, singing along to T and the grid's alignment to Shift+B.
 
 To be decided:
 

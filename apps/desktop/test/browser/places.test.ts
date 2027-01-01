@@ -32,6 +32,8 @@ const BUSY = [
 ];
 const MANY = Array.from({ length: 5 }, (_, n) => BUSY.map((one, i) => ({ ...one, id: `m${n * 10 + i}`, title: n ? one.title : `${one.title} (wersja akustyczna z koncertu w Nowym Dworze Mazowieckim)` }))).flat();
 
+const CHART = `#TITLE:Two Umbrellas\n#ARTIST:Mara Quill & Joe Tandy\n#BPM:300\n#GAP:1000\n: 0 4 60 Rain \n: 6 4 62 falls \n- 12\n* 14 6 64 down\nE`;
+
 const fake = new FakeSessions();
 const evening = (id: number, songs: number, endedAtUtc: string | null = `2026-12-${10 + id}T23:35:00Z`) => ({ id, name: null, startedAtUtc: `2026-12-${10 + id}T18:50:00Z`, endedAtUtc, songs });
 
@@ -50,6 +52,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
         const answer = path === "/processing-queue" ? queue
           : path === "/setup/status" ? { ffmpeg: true, demucs: true, whisperx: true, wav2vec2: true, aligner: true, pitch: true, notes: true, missing_packages: [], ...lacks }
           : path === "/setup/downloads" ? { downloads: songNeeds }
+          : path.startsWith("/editor-data/") ? { success: true, session_id: "s6", bpm: 300, gap_ms: 1000, beat_phase_ms: 0, audio_duration: 60, syllable_timings: [], ultrastar_content: ${JSON.stringify(CHART)}, vocal_url: "", has_vocals: true, has_original: false, has_edits: false, edit_count: 0, last_saved: null, cleanup_segments: [] }
           : body?.dry_run ? { rerun: ["download", "separate", "lyrics", "tempo", "pitch", "align", "notes", "write"], reused: [], settings: {} }
           : { queued: [], refused: [] };
         return new Response(JSON.stringify(answer), { headers: { "content-type": "application/json" } });
@@ -210,6 +213,75 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       const colour = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`);
       assert.equal(await colour(".ukc-jobs"), "rgb(246, 244, 252)");
       assert.equal(await colour(".workshop-place"), "rgba(0, 0, 0, 0)");
+    });
+  });
+
+  describe("the note editor", () => {
+    before(async () => {
+      await tell("engine-changed", { state: "Ready", pid: 1, port: 1, version: "1", attached: false, byHand: false, canSwitchPriority: true, memoryMb: 4100, makesRoom: false, error: null });
+    });
+    const box = (selector: string) => page.js<number[]>(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
+    const seen = (selector: string) => page.js<boolean>(`[...document.querySelectorAll(${JSON.stringify(selector)})].some((one) => one.getClientRects().length > 0)`);
+    const shownPanels = () => Promise.all([".uke-preview", ".uke-inspector"].map(seen));
+    const open = async () => {
+      await page.js(`queue = ${JSON.stringify({ items: BUSY, paused: false })}; window.kept = {}; 0`);
+      await page.js(`Object.assign(answers, { editor_setting: ({ key }) => kept[key] ?? null, save_editor_setting: ({ key, value }) => ((kept[key] = value), null), set_unsaved_work: null, editor_close: null, editor_listen: null, editor_send: null, core_now_ms: () => performance.now(), editor_open: { durationMs: 60000 }, editor_peaks: () => new Float32Array([1, 0.5]).buffer }); 0`);
+      await goTo("workshop");
+      await tell("youtube-line-changed", { waitSec: null, sessions: [], songs: [], orders: [] });
+      await wait(400);
+      await press('[data-job="s6"] [data-do="edit"]');
+      await wait(500);
+      assert.equal(await count(".uk-editor canvas") > 0, true, "the song is open");
+    };
+    const close = async () => {
+      await page.js(`document.querySelector(".uke-toolbar .uke-tool").click(); 0`);
+      await wait(300);
+    };
+
+    test("it has the whole window, and closing it brings the row and the foot back", async () => {
+      await open();
+      for (const [width, height] of SIZES) {
+        await page.size(width, height);
+        assert.deepEqual(await box(".uk-editor"), [0, 0, width, height]);
+      }
+      assert.deepEqual([await seen(".places"), await seen(".shell > .foot")], [false, false]);
+      // Neither the keyboard nor the keys of the app lead out
+      for (let i = 0; i < 40; i++) {
+        await page.key("Tab");
+        assert.equal(await page.js(`!!document.activeElement.closest(".places, .shell > .foot")`), false);
+      }
+      await page.js(`document.querySelector(".uke-roll canvas").focus(); 0`);
+      for (let i = 0; i < 4; i++) await page.key("Escape");
+      assert.equal(await seen(".uk-editor"), true, "Esc does not leave it");
+      await close();
+      assert.deepEqual([await count(".uk-editor"), await seen(".places"), await seen(".shell > .foot"), await seen("[data-job]")], [0, true, true, true]);
+    });
+
+    test("the preview and the inspector open at the side; what is closed leaves its room to the notes", async () => {
+      await open();
+      const width = async () => (await box(".uke-roll")).reduce((_, right, i, [left]) => (i === 2 ? right - left! : _), 0);
+      assert.deepEqual(await shownPanels(), [false, true], "at first the preview is closed");
+      const first = await width();
+      await press('.uke-toolbar [aria-label="Inspector"]');
+      assert.deepEqual(await shownPanels(), [false, false]);
+      assert.ok((await width()) > first * 1.15);
+      await press('.uke-toolbar [aria-label="Preview"]');
+      await wait(200);
+      assert.deepEqual(await shownPanels(), [true, false]);
+      const [[, rollTop, rollRight], [left, top, right, bottom]] = [await box(".uke-roll"), await box(".uke-preview")] as [number[], number[]];
+      assert.ok(left! >= rollRight! && Math.abs(top! - rollTop!) < 2, "beside the notes, not above them");
+      assert.ok(Math.abs((right! - left!) / (bottom! - top!) - 16 / 9) < 0.03);
+      const colors = () => page.js<number>(`(() => { const c = document.querySelector(".uke-preview canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; const all = new Set(); for (let i = 0; i < d.length; i += 4) all.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return all.size; })()`);
+      assert.ok((await colors()) > 100, "the game is drawn");
+      assert.equal(await page.js(`kept["editor.panels"]`), '{"preview":true,"inspector":false}', "kept for the next song");
+      await close();
+    });
+
+    test("with both it fits", async () => {
+      await open();
+      await press('.uke-toolbar [aria-label="Preview"]');
+      await fits("editor", async () => void (await wait(300)));
+      await close();
     });
   });
 

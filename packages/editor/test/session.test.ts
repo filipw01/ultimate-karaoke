@@ -172,7 +172,7 @@ describe('playing', () => {
 
   test('dragging the loop on the ruler sends it once it changes', async () => {
     const o = await open();
-    o.key('L');
+    o.key('R');
     const before = o.audio.calls.filter(c => c.startsWith('loop')).length;
     press(o, 14, 64);
     o.key('ArrowUp');

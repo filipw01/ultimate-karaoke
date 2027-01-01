@@ -23,3 +23,5 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - The note editor's windows, the choice of lyrics, a song's menu and the messages at the bottom look like the rest of the Workshop; the cover and the background stand side by side.
 - The port for the phones is typed as a number instead of set with a slider.
 - Lists of song languages begin with the app's language and English, and typing the first letters jumps to a name.
+- The note editor has the whole window; closing it brings you back. At its side, Preview shows the song as on the TV, and Inspector the selected note; each has a button.
+- The note editor's keys are those of DaVinci Resolve where it has them: J, K and L wind back, stop and play, M puts a flag, Ctrl+B splits a note. So joining is now G, the loop R, singing along T and aligning the grid Shift+B.

@@ -52,6 +52,14 @@ function SongRow() {
       <Status />
       <span class="uke-gap" />
       <Problems />
+      <Tool
+        name={t('editor.preview')} label={<span class="uke-caption">{t('editor.preview')}</span>} icon="tv" on={state().panels.preview}
+        onClick={() => session.togglePanel('preview')}
+      />
+      <Tool
+        name={t('editor.inspector')} label={<span class="uke-caption">{t('editor.inspector')}</span>} icon="inspector" on={state().panels.inspector}
+        onClick={() => session.togglePanel('inspector')}
+      />
       <Tool name={t('editor.save')} label={t('editor.save')} onClick={() => session.run({ do: 'save' })} />
       <Tool name={t('editor.undo')} label={<span class="uke-caption">{t('editor.undo')}</span>} icon="undo" keys="Mod+Z" disabled={!history().undo.length} onClick={() => session.run({ do: 'undo' })} />
       <Tool name={t('editor.redo')} label={<span class="uke-caption">{t('editor.redo')}</span>} icon="redo" keys="Mod+Shift+Z" disabled={!history().redo.length} onClick={() => session.run({ do: 'redo' })} />
@@ -126,6 +134,7 @@ function Problems() {
 function ToolRow() {
   const { session, state, t, processAgain } = useEditor();
   const song = createMemo(() => state().editor.song);
+  const runs = () => state().playing || state().shuttle !== 0;
   const shown = (id: EditorToolId) => isToolShown(id, state().hidden, state());
   return (
     <>
@@ -174,12 +183,13 @@ function ToolRow() {
           <Tool name={t('editor.jump_gap')} icon="gap" onClick={() => session.seek(session.stage.editor.chart.gapMs)} />
         </Show>
         <Tool
-          name={t(state().playing ? 'editor.pause' : 'editor.play')} icon={state().playing ? 'pause' : 'play'} keys="Space" class="uke-play"
+          name={t(runs() ? 'editor.pause' : 'editor.play')} icon={runs() ? 'pause' : 'play'} keys="Space" class="uke-play"
           disabled={state().sound !== 'ready'} onClick={() => session.togglePlayback()}
         />
         <Time />
+        <Show when={state().shuttle}>{speed => <span class="uke-badge uke-shuttle">{speed() < 0 ? '−' : ''}{Math.abs(speed())}×</span>}</Show>
         <Show when={shown('loop')}>
-          <Tool name={t('editor.loop')} icon="loop" keys="L" on={state().editor.loop !== null} onClick={() => session.run({ do: 'toggleLoop' })} />
+          <Tool name={t('editor.loop')} icon="loop" keys="R" on={state().editor.loop !== null} onClick={() => session.run({ do: 'toggleLoop' })} />
         </Show>
         <Show when={shown('scrollMode')}>
           <Tool
