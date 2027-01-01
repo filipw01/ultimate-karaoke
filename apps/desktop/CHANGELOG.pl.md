@@ -22,3 +22,4 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Przy pierwszym uruchomieniu aplikacja pyta, gdzie przechowywać piosenki, a przy tworzeniu piosenki pyta ponownie, dopóki nie ma folderu.
 - Okna edytora nut, wybór tekstu, menu piosenki i komunikaty na dole wyglądają jak reszta Warsztatu; okładka i tło są obok siebie.
 - Port dla telefonów wpisuje się jako liczbę zamiast ustawiać suwakiem.
+- Listy języków piosenki zaczynają się od języka aplikacji i angielskiego, a wpisanie pierwszych liter przenosi do nazwy.

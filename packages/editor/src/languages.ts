@@ -22,8 +22,11 @@ export function languageCodes(header: string): string[] {
   return [...new Set(codes)].slice(0, 2);
 }
 
-/** All of them by their names in the interface's language. */
+/** The interface's language first, then English, then the others. */
+export const languageRank = (code: string, locale: string): number => (code === locale.split('-')[0] ? 0 : code === 'en' ? 1 : 2);
+
+/** All of them by their names in the interface's language, the likely ones first. */
 export function languageChoices(locale: string): { code: string; name: string }[] {
   const names = new Intl.DisplayNames([locale, 'en'], { type: 'language' });
-  return NAMES.map(({ code }) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, locale));
+  return NAMES.map(({ code }) => ({ code, name: names.of(code) ?? code })).sort((a, b) => languageRank(a.code, locale) - languageRank(b.code, locale) || a.name.localeCompare(b.name, locale));
 }

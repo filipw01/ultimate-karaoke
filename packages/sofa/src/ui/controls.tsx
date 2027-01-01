@@ -4,6 +4,7 @@ import { For, Show, createSignal, createUniqueId, flush, onSettled } from 'solid
 import { usePage } from './context.tsx';
 import { Icon } from './icon.tsx';
 import type { IconName } from './icon.tsx';
+import { jumpByTyping } from './typed.ts';
 
 /** `on`: it switches something, and that is on. */
 export function IconButton(props: { icon: IconName; name: string; class?: string; large?: boolean; on?: boolean; disabled?: boolean; onClick: () => void }) {
@@ -59,7 +60,7 @@ function closeElsewhere(box: () => HTMLElement, close: () => void): void {
   });
 }
 
-/** The arrow keys, Home and End move the focus; Escape and Tab close. They do not reach the shortcuts behind. */
+/** The arrow keys, Home, End and letters move the focus; Escape and Tab close. They do not reach the shortcuts behind. */
 function listKeys(event: KeyboardEvent & { currentTarget: HTMLElement }, close: () => void): void {
   const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled)')];
   const now = items.indexOf(document.activeElement as HTMLElement);
@@ -70,7 +71,7 @@ function listKeys(event: KeyboardEvent & { currentTarget: HTMLElement }, close: 
   else if (event.key === 'Home') go(0);
   else if (event.key === 'End') go(items.length - 1);
   else if (event.key === 'Escape' || event.key === 'Tab') close();
-  else return;
+  else if (!jumpByTyping(event, items)) return;
   event.preventDefault();
 }
 

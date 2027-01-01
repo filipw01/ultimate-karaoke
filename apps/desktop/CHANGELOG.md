@@ -22,3 +22,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - At the first start the app asks where your songs should be kept, and making a song asks again while there is no folder.
 - The note editor's windows, the choice of lyrics, a song's menu and the messages at the bottom look like the rest of the Workshop; the cover and the background stand side by side.
 - The port for the phones is typed as a number instead of set with a slider.
+- Lists of song languages begin with the app's language and English, and typing the first letters jumps to a name.

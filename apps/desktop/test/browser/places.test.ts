@@ -366,6 +366,24 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await closeAll();
     });
 
+    test("the song's language: the app's own and English first, and typing jumps to a name", async () => {
+      await closeAll();
+      await speak("pl");
+      await press('[data-do="add"]');
+      await search();
+      await press(".ukc-videos li:nth-child(2) > .button");
+      await wait(300);
+      const list = '.add-songs [data-setting="add.language"] .dropdown';
+      await press(`${list} > button`);
+      assert.deepEqual(await page.js(`[...document.querySelectorAll('${list} [role=option]')].slice(0, 3).map((one) => one.textContent.trim())`), ["Polski", "Angielski", "Afrikaans"]);
+      await page.type("por");
+      assert.equal(await page.js("document.activeElement.textContent.trim()"), "Portugalski");
+      await page.key("Enter");
+      assert.equal(await text(`${list} > button`), "Portugalski");
+      await closeAll();
+      await speak("en");
+    });
+
     test("without a folder for songs it asks where to keep them, and again when a song needs it", async () => {
       const none = () => page.js(`window.realSources = window.realSources ?? answers.sources; answers.sources = []; answers.add_source = () => { answers.sources = realSources; tell("library-changed", null); return true; }; tell("library-changed", null); 0`);
       await closeAll();

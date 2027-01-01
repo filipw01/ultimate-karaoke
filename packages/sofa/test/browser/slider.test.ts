@@ -139,6 +139,14 @@ describe('in a browser', { skip }, () => {
     await page.js('test.open("' + name + '")');
     await page.js('document.querySelector(".uks-pane").scrollTop = 0');
   }
+  test('letters typed in the list of song languages jump to a name, and Enter chooses it', async () => {
+    await visit('making');
+    await page.click('.uks-pane .dropdown > button');
+    await page.type('norw');
+    assert.equal((await page.js<string>('document.activeElement.textContent')).trim(), 'Norwegian');
+    await page.key('Enter');
+    assert.equal(await page.js('test.room.making.view.language'), 'no');
+  });
   test('Game changes the hiding step and the notes switch', async () => {
     await visit('game');
     await page.click('.uks-pane .uks-step:last-of-type');

@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import type { ChartProblem } from '@uk/chart';
 import { openChart, selectIds, setLoop, setStart, toggleLoop, setRecorded } from '@uk/editor-model';
 import type { EditorState, Notice } from '@uk/editor-model';
-import { languageCodes } from '../src/languages.ts';
+import { languageChoices, languageCodes } from '../src/languages.ts';
 import { NOTE_TYPES, menuFor, menuOfSelected, setType } from '../src/menus.ts';
 import type { Menu, MenuEntry } from '../src/menus.ts';
 import { noticeText } from '../src/notices.ts';
@@ -166,6 +166,7 @@ test('the sound\'s plan: tones where the notes are, clicks on the grid', () => {
 });
 
 test('languages of the header as codes', () => {
+  assert.deepEqual(['pl', 'en-GB'].map(locale => languageChoices(locale).slice(0, 3).map(({ code }) => code)), [['pl', 'en', 'af'], ['en', 'af', 'sq']]);
   assert.deepEqual([languageCodes('German'), languageCodes('English, Italian'), languageCodes('Klingonese')], [['de'], ['en', 'it'], []]);
 });
 

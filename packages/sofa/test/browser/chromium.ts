@@ -20,6 +20,8 @@ export interface OpenPage {
   /** From its middle, so many pixels to the right. */
   drag(selector: string, byX: number): Promise<void>;
   key(key: string): Promise<void>;
+  /** Letter after letter, as fast as it goes. */
+  type(text: string): Promise<void>;
   /** The window's inner size from now on. */
   size(width: number, height: number): Promise<void>;
   /** What the window shows, as a PNG. */
@@ -121,6 +123,13 @@ export async function openHtml(chromium: string, html: string | Buffer): Promise
         await mouse('mousePressed', x, y);
         for (let i = 1; i <= 4; i++) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + (byX * i) / 4, y, button: 'left', buttons: 1 });
         await mouse('mouseReleased', x + byX, y);
+        await settled();
+      },
+      async type(text) {
+        for (const key of text) {
+          await send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
+          await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+        }
         await settled();
       },
       async key(key) {
