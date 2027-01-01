@@ -17,7 +17,7 @@ The Creator's windows outside the editor as Solid 2 components. They speak to th
 | `Storage` | A window: projects, models, leftovers, folders | Opened from Settings |
 
 `npm run demo -w @uk/creator-panels` writes `local/demo.html`: all of them with an engine that only pretends
-(`?window=storage&lang=pl&theme=light` opens one at once).
+(`?window=storage&lang=pl` opens one at once).
 
 ## Mounting
 
@@ -77,4 +77,4 @@ are skipped). The engine's own side (what a deletion removes, what USDB answers)
 
 ## The Workshop's page
 
-`WorkshopPage` is the whole place: on the left the songs that are made, need somebody, wait or are ready (`groups`), on the right the ways to a new song (`make`) and one line each for the engine, the downloads and the settings (`lines`), or in place of both what the host puts `beside` (a song that is being fixed). The host owns the texts and what the buttons do. `light` turns only the cards light. 1em is the page's type size: the host sets it.
+`WorkshopPage` is the whole place: on the left the songs that are made, need somebody, wait or are ready (`groups`), on the right the ways to a new song (`make`) and one line each for the engine, the downloads and the settings (`lines`), or in place of both what the host puts `beside` (a song that is being fixed). The host owns the texts and what the buttons do. 1em is the page's type size: the host sets it.

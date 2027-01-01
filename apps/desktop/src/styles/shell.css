@@ -375,10 +375,6 @@
   color-scheme: dark;
 }
 
-.workshop-place[data-theme="light"] {
-  color-scheme: light;
-}
-
 .workshop-windows {
   display: contents;
   color: var(--on-surface);

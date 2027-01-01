@@ -221,17 +221,13 @@ describe('the layout, in a browser', { skip: chromium ? false : 'there is no Chr
     await page.js('Object.assign(TEXTS, english); 0');
   });
 
-  test('light and dark, small and large, with both panels', async () => {
+  test('small and large, with both panels', async () => {
     await open({ panels: { preview: true, inspector: true }, duet: true, doubts: true });
-    for (const theme of ['dark', 'light']) {
-      await page.js(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
-      for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [2560, 1440]] as const) {
-        await page.size(width, height);
-        await wait(100);
-        await fits(`${width}×${height}`);
-        await shot(`both-${theme}-${width}`);
-      }
+    for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [2560, 1440]] as const) {
+      await page.size(width, height);
+      await wait(100);
+      await fits(`${width}×${height}`);
+      await shot(`both-${width}`);
     }
-    await page.js(`document.documentElement.dataset.theme = 'dark'`);
   });
 });

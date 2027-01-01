@@ -5,7 +5,7 @@
  * change it looks at the row, the foot and the ground: they are the same elements, in sight, where they were to the pixel, in
  * the same colours, and the page between them is not empty. Only the marked place may look different.
  */
-import { type View, changeSettings, chooseLanguage, settings, view } from "../app-state";
+import { type View, chooseLanguage, view } from "../app-state";
 import { commands } from "../bindings";
 import { all, expect, frame, one, picture, press, problems, round, sleep, until } from "../check-tools";
 import { rows, scanning } from "../library/state";
@@ -132,17 +132,13 @@ export async function framesSteps(report: Record<string, unknown>) {
   if (!music()!.isEnabled) await commands.switchMusic(true);
   await until("the music has a title", () => !!one(".foot-song"));
   await sleep(500);
-  const light = settings().lightTheme;
-  for (const lightTheme of [false, true]) {
-    await changeSettings({ lightTheme });
-    await walk(`start, ${lightTheme ? "light" : "dark"}`);
-  }
+  await walk("start");
 
   await commands.enqueue(rows().find((song) => song.title === "Party song 35")!.id, null);
   await commands.enqueue(rows().find((song) => song.title === "Party song 36")!.id, null);
   await until("between songs, with the first one loaded", () => party().stage.state === "Loaded" && !!one(".tv-next") && !!card()?.canPlay, 20_000);
   await sleep(800);
-  await walk("between songs, light");
+  await walk("between songs");
   await picture("frames-between");
 
   await commands.transport("Play");
@@ -152,11 +148,10 @@ export async function framesSteps(report: Record<string, unknown>) {
   press("Escape");
   await until("paused, with the row and the foot", () => !!one(".tv-pause") && getComputedStyle(one(".places")!).visibility === "visible");
   await sleep(300);
-  await walk("paused, light");
+  await walk("paused");
   await picture("frames-paused");
   press("Escape");
   await until("Esc goes on with the song", () => party().stage.state === "Playing" && getComputedStyle(one(".places")!).visibility === "hidden");
-  await changeSettings({ lightTheme: light });
 
   report.changes = changes;
   report.slowest = slowest;

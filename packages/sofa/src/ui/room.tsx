@@ -45,7 +45,6 @@ export function Video(p: RoomPanels['video']) {
     <PageHead title={t('settings.page.video')} />
     <Box title={t('room.picture')}>
       <SwitchRow name={t('settings.reduce_effects')} hint={t('room.effects')} on={p.view.reduceEffects} change={reduceEffects => p.host.changeSettings({ reduceEffects })} />
-      <SwitchRow name={t('room.theme')} hint={t('room.themeHint')} on={p.view.lightTheme} change={lightTheme => p.host.changeSettings({ lightTheme })} />
     </Box>
   </>;
 }

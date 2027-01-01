@@ -21,7 +21,6 @@ export type Targets = {
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
-  lightTheme: false,
   tooltips: true,
   columns: [],
   showBroken: true,
@@ -51,7 +50,6 @@ export function setView<P extends View>(next: P, target?: Targets[P]) {
 }
 
 /** Of what the Workshop puts in its place, and of its windows. The editor's canvas reads it from the page itself. */
-export const workshopTheme = () => (settings().lightTheme ? "light" : "dark");
 
 /** For `title`: nothing while the host has tooltips switched off. */
 export const tip = (text: string | undefined) => (settings().tooltips && text ? text : undefined);

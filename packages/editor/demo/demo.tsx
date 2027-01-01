@@ -85,7 +85,6 @@ const videoPreview: FakeVideoPreview['start'] = (...args) => {
 
 function Demo() {
   const wanted = new URLSearchParams(location.search);
-  document.documentElement.dataset['theme'] = wanted.get('theme') === 'light' ? 'light' : 'dark';
   document.documentElement.classList.toggle('desk', wanted.has('desk'));
   const [song, setSong] = createSignal(wanted.get('song') ?? 'note-types');
   const [language, setLanguage] = createSignal(wanted.get('language') ?? 'en');
@@ -109,15 +108,6 @@ function Demo() {
         <select value={language()} onChange={event => setLanguage(event.currentTarget.value)}>
           <For each={Object.keys(languages)}>{path => <option value={path.slice(13, -5)}>{path.slice(13, -5)}</option>}</For>
         </select>
-        <button
-          type="button"
-          onClick={() => {
-            const { dataset } = document.documentElement;
-            dataset['theme'] = dataset['theme'] === 'dark' ? 'light' : 'dark';
-          }}
-        >
-          Dark or light
-        </button>
         <button type="button" onClick={() => (engine.failure = engine.failure ? null : 'The disk is full')}>Let saving fail, or work again</button>
         <button type="button" onClick={forget}>Listening needs a download</button>
         <code class="muted">Asked of the sound: {asked()}</code>

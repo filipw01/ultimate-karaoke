@@ -4,11 +4,6 @@
   border-color: #7a3a3e;
 }
 
-[data-theme="light"] .card.youtube {
-  background: #fcecec;
-  border-color: #f0b8b8;
-}
-
 .ukc-dialog.failure {
   width: 32em;
 }

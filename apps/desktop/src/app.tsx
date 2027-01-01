@@ -1,5 +1,5 @@
 import { Show, createEffect, onSettled } from "solid-js";
-import { aboutOpen, attempt, openSettings, setView, view, workshop, workshopTheme } from "./app-state";
+import { aboutOpen, attempt, openSettings, setView, view, workshop } from "./app-state";
 import { commands } from "./bindings";
 import { Creator, CreatorPage, coversTable, editorFills } from "./creator/creator";
 import { Fetching } from "./creator/fetching";
@@ -101,8 +101,7 @@ export function App() {
         </Show>
       </Shell>
 
-      {/* The Workshop's windows are as light as its place, or as dark as the editor they lie over */}
-      <div class="workshop-windows" data-theme={placeTheme()}>
+      <div class="workshop-windows" data-theme="dark">
         <Creator />
         <Show when={menu()} keyed>
           {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
@@ -128,9 +127,6 @@ export function App() {
   );
 }
 
-/** The light theme is for the Workshop's cards and windows. The editor has the whole window and is dark, as the rest of the app. */
-const placeTheme = () => (editorFills() ? "dark" : workshopTheme());
-
 /** It stays while another place is shown, so the editor keeps what it has. */
 function WorkshopPlace() {
   onBack(() => {
@@ -143,7 +139,7 @@ function WorkshopPlace() {
     return true;
   });
   return (
-    <div class="workshop-place" data-theme={placeTheme()} style={{ display: view() === "workshop" ? "" : "none" }}>
+    <div class="workshop-place" data-theme="dark" style={{ display: view() === "workshop" ? "" : "none" }}>
       {/* Not while the songs' table is open in its place: it would push the table below the window */}
       <div class="workshop-frame" style={{ display: !browsing() || coversTable() ? "flex" : "none" }}>
         <Show when={workshop() && !coversTable() && !browsing()}>

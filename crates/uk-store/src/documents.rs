@@ -33,7 +33,6 @@ pub trait Document: Serialize + DeserializeOwned {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppDocument {
-    pub light_theme: bool,
     /// Before latencies were kept per output: [`OutputsDocument::adopt_lyrics_offset`].
     pub lyrics_offset_ms: f64,
     pub now_playing_hidden: bool,
@@ -72,7 +71,6 @@ pub struct AppDocument {
 impl Default for AppDocument {
     fn default() -> Self {
         Self {
-            light_theme: false,
             lyrics_offset_ms: 0.0,
             now_playing_hidden: false,
             hide_tooltips: false,
@@ -100,11 +98,10 @@ impl Default for AppDocument {
 impl Document for AppDocument {
     const NAME: &str = "app";
 
-    /// Light, dark note bars (they read on bright and dark videos), broken songs listed
+    /// Dark note bars (they read on bright and dark videos), broken songs listed
     /// (marked), the Game Player window closed.
     fn first_start() -> Self {
         Self {
-            light_theme: true,
             note_bar_style: NoteBarStyle::Black,
             show_broken_songs: true,
             now_playing_hidden: true,

@@ -1,4 +1,4 @@
-/** The Creator's windows as the app will mount them, with an engine that only pretends. `?window=storage&lang=pl&theme=light` opens one at once. */
+/** The Creator's windows as the app will mount them, with an engine that only pretends. `?window=storage&lang=pl` opens one at once. */
 import { render } from '@solidjs/web';
 import type { JSX } from '@solidjs/web';
 import { Show, createSignal } from 'solid-js';
@@ -21,7 +21,6 @@ const own = import.meta.glob<Record<string, string>>('../languages/*.json', { im
 const ofEditor = import.meta.glob<Record<string, string>>('../../editor/languages/{en,pl}.json', { import: 'default', eager: true });
 const query = new URLSearchParams(location.search);
 const language = query.get('lang') ?? 'en';
-document.documentElement.dataset['theme'] = query.get('theme') ?? 'dark';
 const texts: Readonly<Record<string, string>> = { ...ofEditor[`../../editor/languages/${language}.json`], ...own[`../languages/${language}.json`] };
 const page: Page = { language, t: (key, ...args) => texts[key]!.replace(/\{(\d)\}/g, (_, i) => String(args[i])) };
 
@@ -101,7 +100,7 @@ function groups(): PageGroup[] {
 render(() => (
   <>
     <WorkshopPage
-      title={t('tv.row_workshop')} light={query.get('theme') === 'light'} groups={groups()}
+      title={t('tv.row_workshop')} groups={groups()}
       make={{ title: t('add.title'), about: said(), actions: [action('start', page.t('create.start'), open('start'), true), action('lyrics', page.t('create.lyrics'), open('lyrics'))] }}
       lines={[
         {

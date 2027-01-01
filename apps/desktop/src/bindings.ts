@@ -1640,7 +1640,6 @@ export type SessionsView_Serialize = {
 
 /**  The settings the interface knows so far. The document has more; they stay as they are. */
 export type Settings = {
-	lightTheme: boolean,
 	tooltips: boolean,
 	columns: Column[],
 	showBroken: boolean,

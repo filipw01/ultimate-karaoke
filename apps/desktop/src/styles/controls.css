@@ -316,11 +316,11 @@ dialog {
 
 /* A song's menu looks like the Workshop's windows; the editor's has its own sizes */
 .menu:not(.uke-menu) {
-  --surface-container-low: light-dark(#fff, #221e3a);
-  --outline-variant: light-dark(#20194924, #ffffff20);
-  --on-surface: light-dark(#1a1730, #fff);
-  --on-surface-variant: light-dark(#1a1730b0, #ffffffa8);
-  --hover: light-dark(#1a173012, #ffffff17);
+  --surface-container-low: #221e3a;
+  --outline-variant: #ffffff20;
+  --on-surface: #fff;
+  --on-surface-variant: #ffffffa8;
+  --hover: #ffffff17;
   min-width: 17em;
   max-height: calc(100vh - 16px);
   overflow-y: auto;

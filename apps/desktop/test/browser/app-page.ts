@@ -68,7 +68,7 @@ function bundled(pictures?: string, updater = false, development = false): strin
     } },
     creator_document: { language: null, unfinished: false }, save_creator_document: null,
     app_info: { development: ${development}, can_update: ${updater}, version: "0.1.0-macos.2", languages: [], language_chosen: true, restored: false, memory_gb: 32, check: null,
-      settings: { lightTheme: true, tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
+      settings: { tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
   });
 </script>
 <script type="module">${code.replaceAll("</script", "<\\/script")}</script>

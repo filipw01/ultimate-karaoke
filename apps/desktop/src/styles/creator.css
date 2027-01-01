@@ -477,18 +477,18 @@ details > .setting {
   margin-top: 0.7em;
   padding: 0.6em 1.1em;
   border-radius: 1.1em;
-  background: light-dark(#f6f4fc, #ffffff14);
-  color: light-dark(#1a1730, #fff);
+  background: #ffffff14;
+  color: #fff;
 }
 
 .fetching .progress {
   flex: 1.5;
   height: 0.4em;
-  background: light-dark(#1a17301f, #ffffff26);
+  background: #ffffff26;
 }
 
 .fetching .progress > span {
-  background: light-dark(#b98200, #ffd23f);
+  background: #ffd23f;
 }
 
 .fetching .small {

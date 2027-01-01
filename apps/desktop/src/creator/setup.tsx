@@ -2,7 +2,6 @@ import type { SetupEvent, SetupStatus, SetupStep } from "@uk/engine-client";
 import { type DownloadRow, DownloadRows } from "@uk/editor/download-rows";
 import { fades, moveByArrows } from "@uk/sofa";
 import { Show, createSignal, flush } from "solid-js";
-import { workshopTheme } from "../app-state";
 import { type TextKey, t } from "../texts";
 import { client } from "./engine";
 import { editing, setSetupOpen } from "./state";
@@ -97,7 +96,7 @@ export function Setup() {
   const hasFailed = () => !downloading() && [...steps().values()].some((event) => event.type === "error" && event.step !== "");
   return (
     <div class="workshop-list setup" ref={(el) => (root = el)} onKeyDown={(event) => moveByArrows(event, root)}>
-      <section class={["ukc-page", { "ukc-light": workshopTheme() === "light" }]} aria-label={t("creator.installed")}>
+      <section class="ukc-page" aria-label={t("creator.installed")}>
         <div class="ukc-card ukc-jobs">
           <div class="ukc-scroll" ref={fades}>
             <DownloadRows rows={PARTS.map(rowOf)} t={t} />

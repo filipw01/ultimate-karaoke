@@ -48,8 +48,6 @@ export interface PageLine {
 }
 export interface WorkshopPageProps {
   title: string;
-  /** Its cards are light; what lies around them stays dark. */
-  light?: boolean;
   groups: readonly PageGroup[];
   make: { title: string; about: string; actions: readonly PageAction[] };
   lines: readonly PageLine[];
@@ -109,7 +107,7 @@ function Job(props: { job: PageJob }) {
 
 export function WorkshopPage(props: WorkshopPageProps) {
   return (
-    <section class={['ukc-page', { 'ukc-light': !!props.light }]} aria-label={props.title}>
+    <section class="ukc-page" aria-label={props.title}>
       <div class="ukc-card ukc-jobs">
         <div class="ukc-scroll" ref={el => props.list?.(el)}>
           <For each={props.groups} keyed={group => group.kind}>

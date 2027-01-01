@@ -6,7 +6,7 @@ import { findChromium, openPage } from '../../sofa/test/browser/chromium.ts';
 import type { OpenPage } from '../../sofa/test/browser/chromium.ts';
 
 const chromium = findChromium();
-/** EDITOR_PICTURES=<folder>: what it looks like, dark and light. */
+/** EDITOR_PICTURES=<folder>: what it looks like. */
 const pictures = process.env['EDITOR_PICTURES'];
 
 describe('the lines under the preview, in a browser', { skip: chromium ? false : 'there is no Chromium: give its path in CHROMIUM' }, () => {
@@ -34,12 +34,8 @@ describe('the lines under the preview, in a browser', { skip: chromium ? false :
   const save = async (name: string) => {
     if (!pictures) return;
     mkdirSync(pictures, { recursive: true });
-    for (const theme of ['dark', 'light']) {
-      await page.js(`document.documentElement.dataset.theme = '${theme}'`);
-      await wait(100);
-      writeFileSync(join(pictures, `${name}-${theme}.png`), await page.picture());
-    }
-    await page.js(`document.documentElement.dataset.theme = 'dark'`);
+    await wait(100);
+    writeFileSync(join(pictures, `${name}.png`), await page.picture());
   };
 
   test('a click takes the playhead to the line, marks it, and gives the keyboard back to the notes', async () => {

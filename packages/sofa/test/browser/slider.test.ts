@@ -169,10 +169,10 @@ describe('in a browser', { skip }, () => {
     assert.deepEqual(await type('8081'), [8081, '8081']);
     assert.deepEqual(await type('80'), [8081, '8081'], 'a system port is not taken');
   });
-  test('Video switches the light theme', async () => {
+  test('Video switches the effects', async () => {
     await visit('video');
     await page.click('.uks-setting:last-child [role=switch]');
-    assert.equal(await page.js('test.room.video.view.lightTheme'), true);
+    assert.equal(await page.js('test.room.video.view.reduceEffects'), true);
   });
   test('Songs disables rescan for disabled folders', async () => {
     await visit('songs');

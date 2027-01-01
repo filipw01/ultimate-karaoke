@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, LIGHT_THEME } from '@uk/editor-view';
+import { DEFAULT_THEME } from '@uk/editor-view';
 import type { Theme } from '@uk/editor-view';
 import { Show, createSignal, onSettled, untrack } from 'solid-js';
 import type { EditorSound } from '../audio.ts';
@@ -101,13 +101,6 @@ function Song(props: EditorProps) {
 function Open(props: EditorProps & { open: Session }) {
   // The component is made anew for another one
   const session = untrackedSession(props);
-  const palette = () => (document.documentElement.dataset.theme === 'light' ? LIGHT_THEME : DEFAULT_THEME);
-  const [colors, setColors] = createSignal(palette());
-  onSettled(() => {
-    const observer = new MutationObserver(() => setColors(palette()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => observer.disconnect();
-  });
   const [state, setState] = createSignal(session.state);
   const frames = new Set<() => void>();
   let canvas!: HTMLCanvasElement;
@@ -117,7 +110,7 @@ function Open(props: EditorProps & { open: Session }) {
   const gone = () => (leaveTo ? props.host.openSong!(leaveTo) : props.host.close());
 
   const context: EditorContext = {
-    session, state, t: (key, ...args) => props.t(key, ...args), theme: () => props.theme ?? colors(),
+    session, state, t: (key, ...args) => props.t(key, ...args), theme: () => props.theme ?? DEFAULT_THEME,
     locale: () => props.language ?? navigator.language,
     mac: /mac/i.test(navigator.platform), focusCanvas,
     leave: to => {

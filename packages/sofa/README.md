@@ -162,7 +162,6 @@ There are four places today:
 | Setting | Where today | Stored in | Page | Note |
 |---|---|---|---|---|
 | Reduce effects | SP | `app.reduce_effects` | Video and effects | |
-| Light or dark theme | SP | `app.light_theme` | Video and effects | Workshop and Songs |
 
 ### Songs and folders
 
@@ -254,7 +253,7 @@ There are four places today:
 4. Music between songs is a volume; 0 % is off.
 5. `setHeard` stays; the app and audio threads build it.
 6. Of the new switches only "Start a song when" is built underneath. Off the pages, code kept in `src/ui/later.tsx` (mounted nowhere): "A microphone goes away", "If it goes away", "When it is back", "Volumes from a phone", "Songs without separate tracks".
-7. Dropped: the preview output and its volume, the microphone for announcements, the Game Player card's place. The library columns stay (Songs and folders). The light theme stays for Workshop and Songs.
+7. Dropped: the preview output and its volume, the microphone for announcements, the Game Player card's place. The library columns stay (Songs and folders).
 8. `npm test` starts no browser; browser tests are `npm run test:browser` (`test/browser/*.test.ts`), run through `tools/heavy.sh`.
 
 
@@ -266,10 +265,10 @@ There are four places today:
 
 ## Songs behind the row
 
-Mount `<Songs page={page} host={host} />` from `@uk/sofa` with the package stylesheet, in a container with a height. The root document's `data-theme="light"` selects the light palette. Use the same translated Page as Settings. Merge the package language keys into the app's two dictionaries.
+Mount `<Songs page={page} host={host} />` from `@uk/sofa` with the package stylesheet, in a container with a height. Use the same translated Page as Settings. Merge the package language keys into the app's two dictionaries.
 
 [The SongsHost contract](src/library/host.ts) uses the desktop library's live accessors. Pass `columns: () => settings().columns`, query, changeQuery, result, scanning, sources, songAt, rowCount, selectedRow, select, markOf, changeMark and numbers from library state. The host owns filtering, visible broken/blacklisted songs, sorting and revision handling. The page draws a window into that order. Supply failures, party, activePlayers, playerName and enqueue from party state. Use the existing commands for requests (string ids), queue entries (numeric ids and zero-based destinations), singer assignments, details and file links. Adapt edit by resolving the id to the app's full SongRow if needed. Session and shortcut buttons are optional host actions. Leave Creator-only jobs and pending rows in Workshop.
 
 Use / or Ctrl/Cmd+F for search. Enter from search selects the first result. Up, Down, Page Up, Page Down, Home and End move the selection. Enter or Q picks singers before adding. I, double-click and right-click show details, H toggles favourite. Left and Right move between controls, including filter lists whose values change with Up and Down. Change duet voices by opening the singers on an entry. Reorder with the arrows or drag a row.
 
-Build the demo and use `?library&lang=pl&theme=light` or `?library` for English dark. The [fake host](demo/songs.ts) uses 420 songs and records external actions without opening files or services.
+Build the demo and use `?library&lang=pl` or `?library` for English. The [fake host](demo/songs.ts) uses 420 songs and records external actions without opening files or services.

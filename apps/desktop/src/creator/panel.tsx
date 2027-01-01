@@ -2,7 +2,7 @@
 import { type PageAction, type PageGroup, type PageJob, type PageLine, WorkshopPage as Page } from "@uk/creator-panels";
 import { fades, moveByArrows } from "@uk/sofa";
 import { createMemo } from "solid-js";
-import { attempt, tip, workshopTheme } from "../app-state";
+import { attempt, tip } from "../app-state";
 import { commands } from "../bindings";
 import { pictureOf } from "../library/picture";
 import { result } from "../library/state";
@@ -174,7 +174,6 @@ export function WorkshopPage() {
     <div class="workshop-list" ref={(el) => (root = el)} onKeyDown={(event) => moveByArrows(event, root)}>
       <Page
         title={t("tv.row_workshop")}
-        light={workshopTheme() === "light"}
         list={fades}
         groups={groups()}
         make={{

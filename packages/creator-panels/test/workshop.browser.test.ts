@@ -23,8 +23,8 @@ describe('the Workshop as a page, in a browser', { skip: chromium ? false : 'the
     await page?.close();
     assert.deepEqual(complaints, [], 'no errors, no warnings of Solid');
   });
-  const show = async (scene: string, language = 'en', light = false) => {
-    await page.js(`test.setScene('${scene}'); test.setLanguage('${language}'); test.setLight(${light}); test.setPercent(60); test.said(); 0`);
+  const show = async (scene: string, language = 'en') => {
+    await page.js(`test.setScene('${scene}'); test.setLanguage('${language}'); test.setPercent(60); test.said(); 0`);
     await page.js('new Promise(done => setTimeout(done, 40))');
   };
   const of = <T>(selector: string, what: string) => page.js<T>(`(one => ${what})(document.querySelector(${JSON.stringify(selector)}))`);
@@ -37,11 +37,11 @@ describe('the Workshop as a page, in a browser', { skip: chromium ? false : 'the
   beforeEach(() => page.size(1920, 1080));
 
   describe('nothing is cut off and nothing lies over anything', () => {
-    for (const [scene, light] of [['busy', false], ['busy', true], ['many', false], ['empty', false]] as const) {
-      test(scene + (light ? ', light' : ''), async () => {
+    for (const scene of ['busy', 'many', 'empty']) {
+      test(scene, async () => {
         const wrong: string[] = [];
         for (const language of ['en', 'pl']) {
-          await show(scene, language, light);
+          await show(scene, language);
           for (const [width, height] of SIZES) {
             await page.size(width, height);
             for (const fault of await page.js<string[]>(`faults('#place')`)) wrong.push(`${width} × ${height}, ${language}: ${fault}`);
@@ -49,7 +49,7 @@ describe('the Workshop as a page, in a browser', { skip: chromium ? false : 'the
             if (await of<number>('.ukc-side', 'one.scrollHeight - one.clientHeight') > 1) wrong.push(`${width} × ${height}, ${language}: the right half is too high`);
           }
           await page.size(1920, 1080);
-          if (pictures) writeFileSync(join(pictures, `${language}-workshop-${scene}${light ? '-light' : ''}.png`), await page.picture());
+          if (pictures) writeFileSync(join(pictures, `${language}-workshop-${scene}.png`), await page.picture());
         }
         assert.deepEqual(wrong, []);
       });
@@ -87,12 +87,5 @@ describe('the Workshop as a page, in a browser', { skip: chromium ? false : 'the
     assert.equal(await count('.ukc-side #fix'), 1);
     assert.equal(await count('.ukc-make, .ukc-lines'), 0);
     assert.equal(await count('[data-job]'), 6, 'the list stays');
-  });
-
-  test('light: the cards only', async () => {
-    await show('busy', 'en', true);
-    const colour = (selector: string) => of<string>(selector, 'getComputedStyle(one).backgroundColor');
-    assert.equal(await colour('.ukc-jobs'), 'rgb(246, 244, 252)');
-    assert.equal(await colour('.ukc-page'), 'rgba(0, 0, 0, 0)');
   });
 });

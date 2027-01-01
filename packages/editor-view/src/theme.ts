@@ -1,4 +1,4 @@
-/** Colours and fonts. The Workshop uses the dark palette unless light mode is selected. */
+/** Colours and fonts. */
 import type { Singer } from '@uk/chart';
 import type { NoteType } from '@uk/editor-model';
 
@@ -145,25 +145,4 @@ export const DEFAULT_THEME: Theme = {
     miss: 'rgba(229, 57, 53, 0.55)',
   },
   micDots: 'rgba(255, 200, 50, 0.4)',
-};
-
-export const LIGHT_THEME: Theme = {
-  ...DEFAULT_THEME,
-  background: '#faf9ff', text: '#18132d', textWordEnd: '#312b48',
-  rows: { line: '#e7e4f2', octave: '#c4bfd9', label: '#544f69' },
-  grid: { measure: '#928aad', beat: '#c2bbdb', half: '#dfdbef', single: '#ece8f8', measureClicked: '#5442ac', beatClicked: '#786ba6' },
-  ruler: { background: '#ebe8f6', line: '#afa9c5', tick: '#756e90', label: '#302b48', now: '#2453c4' },
-  waveform: { background: '#f0effb', line: '#d3cde5', vocals: '#6753b3', edited: '#15775e', music: '#2c8371', opacity: .73 },
-  snap: '#1f5fc0', blade: '#c4281a',
-  selection: '#261550', playhead: { line: '#d9261c', text: '#ffffff', hover: 'rgba(24, 19, 45, 0.4)' },
-  strip: { shade: 'rgba(92, 82, 130, 0.22)', frame: '#3d3267', sound: 0.4 },
-  gap: '#855300', start: '#066f5c', end: '#a32e14', doubt: '#995300', flag: '#086844',
-  loop: { line: '#a86200', area: .09, off: '#756e90', offArea: .09 },
-  notes: {
-    ...DEFAULT_THEME.notes,
-    golden: { fill: '#4da3ff', border: '#b46700', mark: '#885000' },
-    goldenRap: { fill: '#4da3ff', border: '#b46700', mark: '#885000' },
-    rap: { fill: '#4da3ff', border: '#2372bc', mark: '#8a4100' },
-    freestyle: { fill: '#b39ddb', border: '#754ea1', mark: '#5d327c' },
-  },
 };

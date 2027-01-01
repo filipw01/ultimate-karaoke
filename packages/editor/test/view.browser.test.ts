@@ -43,12 +43,8 @@ describe('the playhead, the strip, zoom and the range, in a browser', { skip: ch
   const picture = async (name: string) => {
     if (!pictures) return;
     mkdirSync(pictures, { recursive: true });
-    for (const theme of ['dark', 'light']) {
-      await page.js(`document.documentElement.dataset.theme = '${theme}'`);
-      await wait(100);
-      writeFileSync(join(pictures, `${name}-${theme}.png`), await page.picture());
-    }
-    await page.js(`document.documentElement.dataset.theme = 'dark'`);
+    await wait(100);
+    writeFileSync(join(pictures, `${name}.png`), await page.picture());
   };
 
   beforeEach(async () => {

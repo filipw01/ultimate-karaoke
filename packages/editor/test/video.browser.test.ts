@@ -225,10 +225,7 @@ describe("the song's own video in the preview, in a browser", { skip }, () => {
     mkdirSync(pictures!, { recursive: true });
     await show('[test.clip]');
     await seek(25_400);
-    for (const theme of ['dark', 'light']) {
-      await page.js(`document.documentElement.dataset.theme = '${theme}'`);
-      await wait(100);
-      writeFileSync(join(pictures!, `video-${theme}.png`), await page.picture());
-    }
+    await wait(100);
+    writeFileSync(join(pictures!, `video.png`), await page.picture());
   });
 });

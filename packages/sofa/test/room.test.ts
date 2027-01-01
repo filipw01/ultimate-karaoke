@@ -16,11 +16,6 @@ test('all fifteen optional columns can be switched independently', () => {
   assert.equal(COLUMNS.length, 15);
   for (const c of COLUMNS) assert.deepEqual(toggle(COLUMNS, c), COLUMNS.filter(x => x !== c));
 });
-test('light theme is independent of effects', async () => {
-  const { video } = fakeRoom([]);
-  await video.host.changeSettings({ lightTheme: true });
-  assert.deepEqual(video.view, { lightTheme: true, reduceEffects: false });
-});
 
 import { HEIGHTS, MINUTES, MIC_GAIN, TOLERANCE, TOOLS } from '../src/room.ts';
 import { GROUPS, shortcuts } from '../src/shortcuts.ts';

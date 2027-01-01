@@ -221,10 +221,9 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.equal(await focused(), "table");
     });
 
-    test("light: its cards only", async () => {
-      const colour = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`);
-      assert.equal(await colour(".ukc-jobs"), "rgb(246, 244, 252)");
-      assert.equal(await colour(".workshop-place"), "rgba(0, 0, 0, 0)");
+    test("it is dark, and so are its windows", async () => {
+      const scheme = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).colorScheme`);
+      assert.deepEqual(await Promise.all([".ukc-jobs", ".workshop-place", ".workshop-windows"].map(scheme)), ["dark", "dark", "dark"]);
     });
   });
 
@@ -267,17 +266,6 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.equal(await seen(".uk-editor"), true, "Esc does not leave it");
       await close();
       assert.deepEqual([await count(".uk-editor"), await seen(".places"), await seen(".shell > .foot"), await seen("[data-job]")], [0, true, true, true]);
-    });
-
-    test("it is dark also where the Workshop's cards are light, which they are again behind it", async () => {
-      const scheme = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).colorScheme`);
-      const ground = () => page.js<number[]>(`[...document.querySelector(".uke-roll canvas").getContext("2d").getImageData(300, 200, 1, 1).data].slice(0, 3)`);
-      await open();
-      assert.deepEqual([await scheme(".uk-editor"), await scheme(".workshop-windows"), await scheme(".uke-inspector")], ["dark", "dark", "dark"]);
-      const colours = await ground();
-      assert.ok(colours.every((part) => part < 90), `the notes' ground is dark: ${colours}`);
-      await close();
-      assert.deepEqual([await scheme(".workshop-place"), await scheme(".workshop-windows")], ["light", "light"]);
     });
 
     test("the preview and the inspector open at the side; what is closed leaves its room to the notes", async () => {
@@ -354,9 +342,9 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await fits("table-all", () => columns(COLUMNS));
       await fits("table", () => columns(["Artist", "Language", "Year", "Plays", "Media"]));
     });
-    test("light: every text of its card is dark", async () => {
-      const light = await page.js<string[]>(`[...document.querySelectorAll(".ukp-table [role=columnheader], .ukp-table [role=gridcell], .ukp-table .status-cell")].filter(el => el.offsetParent && /^rgba?\\((2\\d\\d, ){2}/.test(getComputedStyle(el).color)).map(el => el.className + el.textContent)`);
-      assert.deepEqual(light, []);
+    test("no text of its card is dark on the dark ground", async () => {
+      const dark = await page.js<string[]>(`[...document.querySelectorAll(".ukp-table [role=columnheader], .ukp-table [role=gridcell], .ukp-table .status-cell")].filter(el => el.offsetParent && /^rgba?\\((\\d{1,2}, ){2}/.test(getComputedStyle(el).color)).map(el => el.className + el.textContent)`);
+      assert.deepEqual(dark, []);
     });
     test("its filters fit", async () => {
       await fits("table-filters", async () => {

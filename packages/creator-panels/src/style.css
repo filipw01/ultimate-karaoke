@@ -215,7 +215,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 0.6em;
-  background: light-dark(#1a173017, #ffffff14);
+  background: #ffffff14;
 }
 
 .ukc-poster img {
@@ -274,7 +274,7 @@
   width: 70%;
   height: 0.9em;
   border-radius: 0.3em;
-  background: light-dark(#1a173017, #ffffff14);
+  background: #ffffff14;
 }
 
 .ukc-waiting i + i {
@@ -452,18 +452,18 @@ dialog.ukc-preview {
 
 /* The Workshop's windows. The same light/dark switch as the editor's. */
 .ukc-dialog, .ukc-search {
-  --surface-container-low: light-dark(#fff, #19162e);
-  --surface-container: light-dark(#ebe9fa, #26213d);
-  --outline-variant: light-dark(#20194924, #ffffff20);
-  --surface: light-dark(#fff, #0d0b1a);
-  --surface-container-high: light-dark(#1a173017, #ffffff1c);
-  --on-surface: light-dark(#1a1730, #fff);
-  --on-surface-variant: light-dark(#1a1730c2, #ffffffc2);
-  --hover: light-dark(#1a17300d, #ffffff12);
-  --error: light-dark(#b3203a, #ff8f9a);
-  --selected: light-dark(#211c4521, #ffffff2e);
-  --primary: light-dark(#334fc1, #93caff);
-  --go: light-dark(#08704e, #3ddc97);
+  --surface-container-low: #19162e;
+  --surface-container: #26213d;
+  --outline-variant: #ffffff20;
+  --surface: #0d0b1a;
+  --surface-container-high: #ffffff1c;
+  --on-surface: #fff;
+  --on-surface-variant: #ffffffc2;
+  --hover: #ffffff12;
+  --error: #ff8f9a;
+  --selected: #ffffff2e;
+  --primary: #93caff;
+  --go: #3ddc97;
   --radius-sm: .55em;
   --radius-md: .9em;
 }
@@ -479,12 +479,12 @@ dialog.ukc-preview {
 .ukc-dialog.ukc-start { width: min(52em,90vw); }
 .ukc-dialog::backdrop { background: #09071caa; }
 .ukc-dialog .ukc-slot, .ukc-dialog .ukc-words, .ukc-dialog details {
-  background: light-dark(#26215109,#ffffff09);
+  background: #ffffff09;
   border-radius: .8em;
   padding: .65em .8em;
 }
 .ukc-dialog .button {
-  background: light-dark(#211c4510,#ffffff14);
+  background: #ffffff14;
   border: 0;
   border-radius: 9em;
   box-shadow: none;
@@ -496,10 +496,10 @@ dialog.ukc-preview {
   padding: .4em 1.1em;
   white-space: normal;
 }
-.ukc-dialog .button:hover:not(:disabled) { background: light-dark(#211c4522,#ffffff26); }
-.ukc-dialog .button:is(.on,.go) { color: light-dark(#fff,#17142b); background: light-dark(#25203f,#fff); }
-.ukc-dialog .button:is(.on,.go):hover:not(:disabled) { background: light-dark(#3a3359,#e4e0f5); }
-.ukc-dialog, .ukc-dialog * { scrollbar-width: thin; scrollbar-color: light-dark(#1a173040,#ffffff40) transparent; }
+.ukc-dialog .button:hover:not(:disabled) { background: #ffffff26; }
+.ukc-dialog .button:is(.on,.go) { color: #17142b; background: #fff; }
+.ukc-dialog .button:is(.on,.go):hover:not(:disabled) { background: #e4e0f5; }
+.ukc-dialog, .ukc-dialog * { scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
 .ukc-dialog .dropdown > button { height: 2.2em; border-radius: .65em; background: var(--surface); }
 .ukc-dialog :not(.ukc-find) > input.text { border-radius: .65em; }
 .ukc-dialog .button.stop { color: var(--error); }

@@ -1,7 +1,7 @@
 /** "All songs, to edit" (docs/ui/tv-workshop-list.html): the library's table with how far each song is, and what is done with the chosen ones. */
 import { EditTable } from "@uk/sofa";
 import { createMemo } from "solid-js";
-import { attempt, page, settings, workshopTheme } from "../app-state";
+import { attempt, page, settings } from "../app-state";
 import type { SongRow } from "../bindings";
 import { changeQuery, chosenIds, isSelected, numbers, openDetails, query, result, rowCount, scanning, select, selectMore, selectedRow, setMenu, songAt, songById, sources } from "../library/state";
 import { TextsProgress } from "../panels/usdb";
@@ -49,7 +49,6 @@ export function AllSongs() {
     <EditTable
       page={page}
       host={host}
-      light={workshopTheme() === "light"}
       title={t("creator.table")}
       back={{ label: t("tv.row_workshop"), run: () => browse(false) }}
       kinds={kinds()}
