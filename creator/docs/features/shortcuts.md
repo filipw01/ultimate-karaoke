@@ -41,6 +41,7 @@
 |----------|--------|
 | **Drag** | Move note(s) |
 | **Shift+Drag** | Move note(s) horizontally only (lock pitch) |
+| **Option+Drag** | Drag without snapping to what is near |
 | **←/→** | Move selected note ±1 beat (seek ±5s if no selection) |
 | **Shift+←/→** | Move selected note ±4 beats (seek ±1s if no selection) |
 | **↑** | Shift pitch +1 semitone |
@@ -55,6 +56,8 @@
 | Shortcut | Action |
 |----------|--------|
 | **Delete / Backspace** | Delete selected note(s) |
+| **Enter** | Write the lyrics on the note (also a double click); **Tab** and **Shift+Tab** go to the next and previous syllable, **Esc** cancels |
+| **Shift+N** | New note under the pointer |
 | **S** | Split note (context menu open) |
 | **G** | Merge with next note (context menu open) |
 | **Shift+G** | Merge with previous note (context menu open) |
@@ -83,6 +86,9 @@ in a duet song). Not hideable: Play, the time, audio source and volume, MIDI, BP
 
 | Shortcut | Action |
 |----------|--------|
+| **A** | Select and move notes |
+| **B** | Blade: a click on a note splits it there |
+| **N** | Snapping on/off |
 | **Shift+B** | Grid Align mode (align grid to music) |
 | **Ctrl/Cmd+G** | Set GAP mode (pick which grid line is beat 0) |
 | **Space** | Play/pause playback |

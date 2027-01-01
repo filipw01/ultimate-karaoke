@@ -58,7 +58,7 @@ function Song(props: EditorProps) {
       opened = await openSession({ id: props.session, engine: props.engine, audio: props.audio, host: props.host });
       if (closed) return void opened.close({ anyway: true });
       setSession(() => opened);
-      props.handle?.({ save: () => opened!.save(), reload: () => opened!.reload() });
+      props.handle?.({ save: () => (opened!.endLyric(), opened!.save()), reload: () => opened!.reload() });
     } catch (reason) {
       if (!closed) setError(errorText(reason));
     }
@@ -186,7 +186,7 @@ const untrackedSession = (props: { open: Session }): Session => props.open;
 function focusOf(target: EventTarget | null): Focus {
   if (!(target instanceof HTMLElement)) return 'page';
   const { keys } = target.dataset;
-  if (keys === 'find' || keys === 'menuText') return keys;
+  if (keys === 'find' || keys === 'menuText' || keys === 'lyric') return keys;
   if (target instanceof HTMLInputElement) return target.type === 'range' ? 'slider' : target.type === 'checkbox' ? 'button' : 'text';
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target.isContentEditable) return 'text';
   return target instanceof HTMLButtonElement ? 'button' : 'page';

@@ -62,6 +62,8 @@ export const settingKeys = {
   voices: 'editor.voices',
   /** What is open beside the piano roll. */
   panels: 'editor.panels',
+  /** "off": what is dragged goes beat by beat, past what is near. */
+  snapping: 'editor.snapping',
   flags: (session: string) => `editor.song.${session}.flags`,
   notes: (session: string) => `editor.song.${session}.notes`,
   view: (session: string) => `editor.song.${session}.view`,

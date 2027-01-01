@@ -13,6 +13,7 @@ import { useEditor } from './context.ts';
 import { Slider, Tool } from './controls.tsx';
 import { Icon } from './icon.tsx';
 import type { IconName } from './icon.tsx';
+import { EditTools } from './tools.tsx';
 import { Timing } from './timing.tsx';
 import { VoiceTools } from './voices.tsx';
 
@@ -177,6 +178,7 @@ function ToolRow() {
     </div>
     <div class="uke-row uke-tools uke-playback">
       <b>{t('editor.tools_playback')}</b>
+      <EditTools />
       <div class="uke-group">
         <Show when={shown('jump0')}><Tool name={t('editor.jump_start')} icon="start" onClick={() => session.seek(0)} /></Show>
         <Show when={shown('jumpGap')}>

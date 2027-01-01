@@ -132,6 +132,14 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     drag(o, { beat: 14, pitch: 64 }, { beat: 16, pitch: 66 }, { shift: true });
     assert.equal(o.notes()[3], '* 14 4 64 world_');
   }),
+  'Editing | Option+Drag': song(o => {
+    o.session.zoomTo(6);
+    drag(o, { beat: 14, pitch: 64 }, { beat: 17, pitch: 64 });
+    assert.equal(o.notes()[3], '* 16 4 64 world_', 'up to the next note');
+    o.key('Mod+Z');
+    drag(o, { beat: 14, pitch: 64 }, { beat: 17, pitch: 64 }, { alt: true });
+    assert.equal(o.notes()[3], '* 15 4 64 world_');
+  }),
   'Editing | ←/→': changes(3, ['ArrowLeft', '* 11 4 64 world_'], ['ArrowRight', '* 12 4 64 world_']),
   'Editing | Shift+←/→': changes(3, ['Shift+ArrowRight', '* 16 4 64 world_'], ['Shift+ArrowLeft', '* 12 4 64 world_']),
   'Editing | ↑': changes(3, ['ArrowUp', '* 12 4 65 world_']),
@@ -146,6 +154,15 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     click(o, 'a');
     o.key('Backspace');
     assert.equal(o.notes().length, 4);
+  }),
+  'Note Actions | Enter': note(o => {
+    o.key('Enter');
+    assert.deepEqual(o.session.state.writing, { id: 3, text: 'world' });
+  }),
+  'Note Actions | Shift+N': song(o => {
+    o.session.pointer.move(pointAt(o.session, 40, 64));
+    o.key('Shift+N');
+    assert.equal(o.notes().at(-1), ': 40 4 64 word_');
   }),
   'Note Actions | S': note(async o => {
     o.key('E');
@@ -194,6 +211,25 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
     o.key('Mod+S');
     await o.pass(40);
     assert.equal(o.engine.calls.at(-1), 'save');
+  }),
+  'Tools & Modes | A': song(o => {
+    o.key('B');
+    o.key('A');
+    click(o, 'world');
+    assert.deepEqual([o.session.state.tool, o.notes().length], ['select', 6]);
+  }),
+  'Tools & Modes | B': song(o => {
+    o.key('B');
+    click(o, 'world');
+    assert.deepEqual(o.notes().slice(3, 5), ['* 12 2 64 world', '* 14 2 64 ~_']);
+    o.key('Mod+Z');
+    assert.deepEqual([o.notes()[3], o.session.state.tool], ['* 12 4 64 world_', 'blade']);
+  }),
+  'Tools & Modes | N': song(async o => {
+    o.key('N');
+    assert.deepEqual([o.session.state.snapping, o.session.stage.snapping, o.notes().length], [false, false, 6]);
+    o.key('N');
+    assert.equal(o.session.state.snapping, true);
   }),
   'Tools & Modes | Shift+B': song(o => {
     o.key('Shift+B');

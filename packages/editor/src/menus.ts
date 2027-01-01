@@ -231,7 +231,7 @@ function emptyMenu(
     parts: [
       ...entries(
         traced && { text: { key: 'editor.add_traced', args: [pitchName(traced.pitch)] }, action: edit(e => insertNote(e, traced)) },
-        { text: { key: 'editor.add_note' }, keys: 'N', action: edit(e => insertNote(e, { beat, pitch })) },
+        { text: { key: 'editor.add_note' }, keys: 'Shift+N', action: edit(e => insertNote(e, { beat, pitch })) },
         { text: { key: 'editor.add_break' }, action: edit(e => insertBreak(e, beat)) },
         { text: { key: 'editor.add_flag' }, action: edit(e => addFlag(e, beat, step)) },
       ),

@@ -7,14 +7,14 @@
 import { parseHiddenTools, toggledTools } from '@uk/chart';
 import type { EditorToolId } from '@uk/chart';
 import {
-  applyChartText, beatAt, bpmConcern, change, clearSelection, dismissDoubts, doubtKey, endTyping, findNotes, flagsJson, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
-  multipliedBpm, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll,
-  setBpm, setDoubts, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
+  applyChartText, beatAt, bpmConcern, change, clearSelection, dismissDoubts, doubtKey, endTyping, findNotes, flagsJson, isEditable, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
+  multipliedBpm, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll, selectNote,
+  lyricOf, nextLyric, setBpm, setDoubts, setLyric, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
 } from '@uk/editor-model';
-import type { EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, Song, WhoseNotes } from '@uk/editor-model';
+import type { EditTool, EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, Song, WhoseNotes } from '@uk/editor-model';
 import {
   arrange, arrangedFor, beatToX, cancelGesture, centerOn, changeEditor, createStage, createViewport, doubleClick, follow, insideSong,
-  keyContext, middleBeat, openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
+  keyContext, lyricAt, middleBeat, openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
   scrollToBar, settle, showBeat, showPlayhead, showSelection, stepOf, wheel, zoomTo,
 } from '@uk/editor-view';
 import type {
@@ -82,6 +82,12 @@ export interface Find {
   readonly asked: number;
 }
 
+/** The field on a note, with what is typed so far. The chart gets it when the field closes or goes on. */
+export interface Writing {
+  readonly id: number;
+  readonly text: string;
+}
+
 type Sound = Omit<ViewSettings, 'playheadMs' | 'middleBeat' | 'source'>;
 
 export interface SessionState extends Sound, SongParts, VoicesState {
@@ -98,6 +104,9 @@ export interface SessionState extends Sound, SongParts, VoicesState {
   readonly hidden: ReadonlySet<EditorToolId>;
   readonly window: WindowName | null;
   readonly menu: OpenMenu | null;
+  readonly writing: Writing | null;
+  readonly tool: EditTool;
+  readonly snapping: boolean;
   readonly find: Find | null;
   /** What was chosen last for "select all" in a duet. */
   readonly whose: WhoseNotes;
@@ -116,8 +125,8 @@ export interface SessionState extends Sound, SongParts, VoicesState {
   readonly lyrics: LyricsMatch | null;
 }
 
-/** Where the keyboard is. `find`, `menuText`: in their fields. */
-export type Focus = 'page' | 'text' | 'slider' | 'button' | 'find' | 'menuText';
+/** Where the keyboard is. `find`, `menuText`, `lyric`: in their fields. */
+export type Focus = 'page' | 'text' | 'slider' | 'button' | 'find' | 'menuText' | 'lyric';
 
 export interface KeyDown extends KeyPress {
   readonly repeat: boolean;
@@ -142,7 +151,7 @@ const LONGEST_PITCH_MS = 2000;
 /** Commands that go on while the key is held; the others once for each press. */
 const REPEATS: ReadonlySet<KeyCommand['do']> = new Set([
   'move', 'step', 'shiftPitch', 'resize', 'moveBoundary', 'nudgeFlag', 'nudgeBreak', 'nudgeCleanup', 'selectNext', 'extendSelection',
-  'seek', 'goToPlace', 'undo', 'redo', 'nextMatch',
+  'seek', 'goToPlace', 'undo', 'redo', 'nextMatch', 'goToLyric',
 ]);
 
 const readKeys = (json: string | null): Set<string> => {
@@ -160,12 +169,14 @@ export async function openSession(options: SessionOptions): Promise<Session> {
   const engine = askingFirst(options.engine, downloads);
   const { id, host: { settings } } = options;
   const read = (key: string) => settings.read(key).catch(() => null);
+  const snapping = read(settingKeys.snapping);
   const [data, flags, sessionNotes, view, hidden, backups, voices, panels] = await Promise.all([
     engine.getEditorData(id), read(settingKeys.flags(id)), read(settingKeys.notes(id)), read(settingKeys.view(id)), read(settingKeys.hiddenTools),
     read(settingKeys.backups), read(settingKeys.voices), read(settingKeys.panels),
   ]);
   return new Session({ ...options, engine, downloads }, data, openChart(data, { flags, sessionNotes }), {
     view: readView(view), hidden: parseHiddenTools(hidden), backupRule: readBackupRule(backups), voices: readVoices(voices), panels: readPanels(panels),
+    snapping: await snapping !== 'off',
   });
 }
 
@@ -216,8 +227,8 @@ export class Session {
 
   constructor(
     { id, engine, downloads, audio, host, now = () => performance.now() }: SessionOptions & { readonly downloads: Downloads }, data: EditorData, editor: EditorState,
-    { view, hidden, backupRule, voices, panels }: {
-      view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule']; voices: VoiceSettings; panels: Panels;
+    { view, hidden, backupRule, voices, panels, snapping }: {
+      view: ViewSettings; hidden: ReadonlySet<EditorToolId>; backupRule: SongParts['backupRule']; voices: VoiceSettings; panels: Panels; snapping: boolean;
     },
   ) {
     this.#id = id;
@@ -229,7 +240,7 @@ export class Session {
     this.#vocals = new EditedVocals(id, engine, data, editor.chart.cleanup);
     const has = new Set(this.#vocals.sources().keys());
 
-    this.stage = createStage(editor, createViewport(editor, 800, 400, { zoom: view.zoom, waveform: view.waveform }));
+    this.stage = { ...createStage(editor, createViewport(editor, 800, 400, { zoom: view.zoom, waveform: view.waveform })), snapping };
     this.#arranged = arrange(editor);
     this.#startAt = view;
     const playheadMs = insideSong(editor, view.playheadMs ?? editor.chart.gapMs);
@@ -240,6 +251,7 @@ export class Session {
       editor, playing: false, shuttle: 0, panels, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
       window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, record: null, menu: null, find: null,
+      writing: null, tool: 'select', snapping,
       whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null, lyrics: null,
       backups: null, backupRule, files: null, knownTags: [], offered: [], chosen: null, busy: false, ...FIRST_VOICES, ...voices,
     };
@@ -283,7 +295,7 @@ export class Session {
     const changed = Object.entries(changes).some(([key, value]) => this.state[key as keyof SessionState] !== value);
     if (!changed) return;
     // What opens over the roll or listens needs the sound, or the keys that would stop it
-    if (this.state.shuttle && (changes.window || changes.menu || changes.record || changes.regenerate || changes.vibrato)) this.#endShuttle();
+    if (this.state.shuttle && (changes.window || changes.menu || changes.writing || changes.record || changes.regenerate || changes.vibrato)) this.#endShuttle();
     this.state = { ...this.state, ...changes };
     for (const listener of this.#stateListeners) listener();
   }
@@ -353,13 +365,18 @@ export class Session {
     up: (press: Press): void => this.#react(pointerUp(this.stage, press)),
     cancel: (): void => this.#react(cancelGesture(this.stage)),
     leave: (): void => this.#put(pointerLeave(this.stage)),
-    twice: (press: Press): void => this.#put(doubleClick(this.stage, this.playback, press)),
+    twice: (press: Press): void => {
+      const id = press.mod || this.stage.gesture ? null : lyricAt(this.stage, this.playback, press);
+      if (id === null) this.#put(doubleClick(this.stage, this.playback, press));
+      else this.writeLyric(id);
+    },
     menu: (press: Press): void => {
       this.closeMenu();
       this.#react(openMenu(this.stage, this.playback, press, this.voices.trace()));
     },
     wheel: (turn: WheelTurn): void => {
-      this.closeMenu();
+      // The field on a note goes along
+      if (this.state.menu) this.closeMenu();
       this.#put(wheel(this.stage, turn));
     },
   };
@@ -723,6 +740,7 @@ export class Session {
     if (window === 'tap') return this.#tapKey(keys, press, focus);
     if (window) return window === 'selectAll' && !(focus === 'button' && keys === 'Enter') && this.#keyAt('selectAll', keys);
     if (focus === 'find' || focus === 'menuText') return this.#keyAt(focus === 'find' ? 'find' : 'noteMenuText', keys);
+    if (focus === 'lyric') return (press.repeat && keys === 'Enter') || this.#keyAt('lyric', keys);
     if (focus === 'text' || (focus === 'button' && (keys === 'Space' || keys === 'Enter'))) return false;
     if (focus === 'slider' && keys.includes('Arrow')) return false;
 
@@ -754,6 +772,8 @@ export class Session {
     const command = lookUpKey(this.stage.editor, keys, { playing: this.state.playing, place });
     if (!command) return false;
     if (command.do === 'nextMatch') this.goToMatch(command.direction);
+    else if (command.do === 'goToLyric') this.goToLyric(command.direction);
+    else if (place === 'lyric') this.endLyric({ keep: command.do === 'apply' });
     else if (command.do === 'apply') this.applySelectAll(this.state.whose);
     else if (place === 'find') this.closeFind();
     else if (place === 'noteMenuText') this.closeMenu();
@@ -763,6 +783,11 @@ export class Session {
 
   run(command: KeyCommand): void {
     this.closeMenu();
+    // The blade goes before what is selected, after what the next click would set or paste
+    if (command.do === 'escape' && this.state.tool === 'blade') {
+      const { pickMode, aligning, clipboard } = this.stage.editor;
+      if (!pickMode && !aligning && !clipboard) return this.useTool('select');
+    }
     const { editor } = this.stage;
     const next = runKey(editor, command, keyContext(this.stage, this.playback));
     if (next) {
@@ -775,6 +800,9 @@ export class Session {
       case 'playPitch': return this.#playPitch();
       case 'save': return void this.save({ force: true });
       case 'find': return this.openFind();
+      case 'useTool': return this.useTool(command.tool);
+      case 'toggleSnapping': return this.toggleSnapping();
+      case 'writeLyric': return this.writeLyric(primaryNote(editor)?.id ?? null);
       case 'openNoteMenu': return this.#openNoteMenu();
       case 'askSelectAll': return this.openWindow('selectAll');
       case 'toggleMidi': return this.toggle('tones');
@@ -826,6 +854,7 @@ export class Session {
   }
 
   closeMenu(): void {
+    this.endLyric();
     if (!this.state.menu) return;
     this.#set({ menu: null });
     this.change(endTyping);
@@ -837,6 +866,60 @@ export class Session {
 
   setWordEnd(ends: boolean): void {
     this.change(editor => setWordEnd(editor, ends));
+  }
+
+  // ──── Writing on the notes ────
+
+  /** Opens the field on a note, which gets selected. */
+  writeLyric(id: number | null): void {
+    this.closeMenu();
+    const { editor } = this.stage;
+    const note = editor.chart.notes.find(n => n.id === id);
+    if (!note || !('syllable' in note) || !isEditable(editor, note) || this.state.playing) return;
+    this.change(before => selectNote(before, note.id));
+    const { view } = this.stage;
+    const range = scrollRange(editor);
+    // All of it if it fits, its beginning in any case
+    this.#setView(showBeat(showBeat(view, note.startBeat + note.duration, range), note.startBeat, range));
+    this.#set({ writing: { id: note.id, text: lyricOf(note) } });
+  }
+
+  typeLyric(text: string): void {
+    const { writing } = this.state;
+    if (writing) this.#set({ writing: { ...writing, text } });
+  }
+
+  /** Closes the field. `keep`: what was typed goes into the chart, as one undo step. */
+  endLyric({ keep = true } = {}): void {
+    const { writing } = this.state;
+    if (!writing) return;
+    this.#set({ writing: null });
+    const note = this.stage.editor.chart.notes.find(n => n.id === writing.id);
+    // Untouched it stays as it is, whatever it was
+    if (keep && note && 'syllable' in note && writing.text !== lyricOf(note)) this.change(editor => setLyric(editor, writing.id, writing.text));
+  }
+
+  /** What was typed is kept, and the next or previous syllable is written. At the ends the field closes. */
+  goToLyric(direction: 1 | -1): void {
+    const { writing } = this.state;
+    if (!writing) return;
+    this.endLyric();
+    const next = nextLyric(this.stage.editor, writing.id, direction);
+    if (next) this.writeLyric(next.id);
+  }
+
+  // ──── What the pointer does ────
+
+  useTool(tool: EditTool): void {
+    this.#set({ tool });
+    this.#put({ ...this.stage, blade: tool === 'blade' });
+  }
+
+  toggleSnapping(): void {
+    const snapping = !this.state.snapping;
+    this.#set({ snapping });
+    this.#put({ ...this.stage, snapping });
+    this.#settings.write(settingKeys.snapping, snapping ? 'on' : 'off').catch(() => {});
   }
 
   // ──── Finding ────
@@ -1120,6 +1203,7 @@ export class Session {
       const { songDurationSec } = this.stage.editor;
       let editor = openChart(data, { flags: flagsJson(this.stage.editor), sessionNotes: this.stage.editor.sessionNotes });
       if (!editor.songDurationSec) editor = setSongDuration(editor, songDurationSec);
+      this.endLyric({ keep: false });
       this.closeMenu();
       this.#put({ ...this.stage, gesture: null, editor, view: settle(this.stage.view, before, editor) });
       this.#set({ saving: 'saved' });
@@ -1231,6 +1315,7 @@ export class Session {
   /** Before another song is opened or the editor is left. false: something couldn't be saved; the session stays open. */
   async close({ anyway = false } = {}): Promise<boolean> {
     if (this.#closed) return true;
+    this.endLyric();
     let saved = await this.save();
     // Changed while it was being saved
     if (!saved && this.state.saving === 'unsaved') saved = await this.save();

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { setLoop } from '@uk/editor-model';
+import { WORKSHOP_SIZES, notesBottom } from '@uk/editor-view';
 import { SPEEDS } from '../src/audio.ts';
 import { settingKeys } from '../src/host.ts';
 import { chart, open, pointAt, settle, t } from './helpers.ts';
@@ -345,6 +346,64 @@ describe('menus, finding, problems', () => {
     assert.deepEqual([o.session.state.menu, o.notes()[3]], [null, '* 12 4 64 Wor_']);
     o.key('Mod+Z');
     assert.equal(o.notes()[3], '* 12 4 64 world_');
+  });
+
+  test('writing on the notes: Tab to the next syllable, each one undo step; Escape takes back only its own', async () => {
+    const o = await open(chart(': 0 4 60 Hel', ': 4 4 62 lo_', '- 9', '* 12 4 64 world', ': 16 4 65 ~_', ': 20 4 65 a_'));
+    const writing = () => o.session.state.writing?.text ?? null;
+    press(o, 2, 60);
+    o.key('Enter');
+    assert.equal(o.key('Enter', 'lyric', { repeat: true }), true);
+    assert.equal(writing(), 'Hel', 'the key that opened it, still held');
+    o.session.typeLyric('Hal');
+    assert.equal(o.key('ArrowLeft', 'lyric'), false);
+    o.key('Tab', 'lyric');
+    assert.deepEqual([writing(), o.notes()[0]], ['lo', ': 0 4 60 Hal']);
+    o.session.typeLyric('li');
+    o.key('Tab', 'lyric');
+    assert.equal(writing(), 'world');
+    o.key('Tab', 'lyric');
+    assert.equal(writing(), 'a', 'past the held note');
+    o.key('Shift+Tab', 'lyric');
+    o.session.typeLyric('nothing');
+    o.key('Escape', 'lyric');
+    const typed = [': 0 4 60 Hal', ': 4 4 62 li_', '- 9', '* 12 4 64 world', ': 16 4 65 ~_', ': 20 4 65 a_'];
+    assert.deepEqual([writing(), o.notes(), o.session.state.editor.history.undo.length], [null, typed, 2]);
+    o.key('Mod+Z');
+    assert.deepEqual(o.notes().slice(0, 2), [': 0 4 60 Hal', ': 4 4 62 lo_']);
+  });
+
+  test('a double click opens it, on the note or its syllable below; a press elsewhere, a command and closing keep what was typed', async () => {
+    for (const end of [(o: Opened) => press(o, 40, 64), (o: Opened) => o.session.run({ do: 'find' }), (o: Opened) => o.session.close()]) {
+      const o = await open();
+      press(o, 14, 64);
+      o.session.pointer.twice(pointAt(o.session, 14, 64));
+      assert.deepEqual(o.session.state.writing, { id: 3, text: 'world' });
+      o.session.pointer.wheel({ ...pointAt(o.session, 14, 64), deltaX: 30, deltaY: 0, shift: false, mod: false });
+      o.session.typeLyric('word');
+      await end(o);
+      assert.deepEqual([o.session.state.writing, o.notes()[3]], [null, '* 12 4 64 word_']);
+    }
+    const o = await open();
+    o.session.resize(1000, 600, WORKSHOP_SIZES);
+    o.session.pointer.twice({ ...pointAt(o.session, 14, 64), y: notesBottom(o.session.stage.view) + 5 });
+    assert.equal(o.session.state.writing?.text, 'world');
+    o.key('Escape', 'lyric');
+    o.session.useTool('blade');
+    o.session.pointer.twice(pointAt(o.session, 14, 64));
+    assert.equal(o.session.state.writing, null, 'the blade only cuts');
+  });
+
+  test('the blade ends with Escape before the selection; snapping is kept for all songs', async () => {
+    const o = await open();
+    o.key('B');
+    press(o, 14, 64);
+    o.key('Escape');
+    assert.deepEqual([o.session.state.tool, o.session.stage.blade, o.session.state.editor.selection.kind], ['select', false, 'notes']);
+    o.key('N');
+    const kept = (await o.settings.read(settingKeys.snapping))!;
+    const again = await open(undefined, ({ settings }) => void settings.write(settingKeys.snapping, kept));
+    assert.deepEqual([again.session.state.snapping, again.session.stage.snapping], [false, false]);
   });
 
   test('a press elsewhere closes it; its entries run commands', async () => {

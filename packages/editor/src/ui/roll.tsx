@@ -7,6 +7,7 @@ import { Find } from './find.tsx';
 import { playheadBeat } from '@uk/editor-view';
 import { Tool } from './controls.tsx';
 import { ContextMenu } from './menu.tsx';
+import { LyricField } from './lyric.tsx';
 import { RegeneratePanel, VibratoPanel } from './generate.tsx';
 import { DownbeatPanel } from './timing.tsx';
 import { RecordPanel, Countdown } from './voices.tsx';
@@ -48,6 +49,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
         <Show when={state().vibrato}>{now => <VibratoPanel now={now()} />}</Show>
         <Show when={state().record}>{now => <RecordPanel now={now()} />}</Show>
         <Show when={state().find}><Find /></Show>
+        <Show when={state().writing}><LyricField /></Show>
         <Show when={state().menu}><ContextMenu /></Show>
       </div>
       <StatusLine />
@@ -96,7 +98,8 @@ function Mode() {
     const { pickMode, aligning, clipboard } = state().editor;
     if (pickMode) return t(PICKS[pickMode]!);
     if (aligning) return t('editor.aligning');
-    return clipboard && t(clipboard.mode === 'cut' ? 'editor.pasting_cut' : 'editor.pasting_copied', clipboard.notes.length);
+    if (clipboard) return t(clipboard.mode === 'cut' ? 'editor.pasting_cut' : 'editor.pasting_copied', clipboard.notes.length);
+    return state().tool === 'blade' && t('editor.blade_hint');
   });
   return (
     <Show when={text()}>

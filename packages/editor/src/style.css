@@ -595,6 +595,22 @@
 .uke-chart-choice:focus-within { outline: 2px solid var(--primary); }
 .uke-chart-choice select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
+/* ──── Writing on a note ──── */
+
+.uk-editor .uke-lyric {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 4px;
+  border: 2px solid var(--primary);
+  border-radius: 6px;
+  outline: none;
+  background: light-dark(#fff, #0d0b1a);
+  color: light-dark(#18132d, #fff);
+  font: 700 12px system-ui;
+}
+
 /* ──── Menu ──── */
 
 .uk-editor .uke-menu {
