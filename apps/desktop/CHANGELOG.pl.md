@@ -23,7 +23,7 @@ CHANGELOG.md po polsku, punkt po punkcie.
 - Okna edytora nut, wybór tekstu, menu piosenki i komunikaty na dole wyglądają jak reszta Warsztatu; okładka i tło są obok siebie.
 - Port dla telefonów wpisuje się jako liczbę zamiast ustawiać suwakiem.
 - Listy języków piosenki zaczynają się od języka aplikacji i angielskiego, a wpisanie pierwszych liter przenosi do nazwy.
-- Edytor nut zajmuje całe okno; wraca się, zamykając go. Z boku Podgląd pokazuje piosenkę jak na telewizorze, a Inspektor zaznaczoną nutę; każdy ma swój przycisk.
+- Edytor nut zajmuje całe okno i jest zawsze ciemny, jak reszta aplikacji; wraca się, zamykając go. Z boku Podgląd pokazuje piosenkę jak na telewizorze, a Inspektor zaznaczoną nutę; każdy ma swój przycisk.
 - Klawisze edytora nut są takie jak w DaVinci Resolve, jeśli ma je on: J, K i L przewijają wstecz, zatrzymują i odtwarzają, M stawia znacznik, Ctrl+B dzieli nutę. Łączenie to więc teraz G, pętla R, śpiewanie razem T, a wyrównanie siatki Shift+B.
 - Nowa piosenka bierze plik nut z USDB, jeśli tam jest, a jego słowa pasują do nagrania: wielu kroków wtedy nie trzeba. W przeciwnym razie albo bez logowania do USDB nuty powstają jak dotąd. Wybór jest w ustawieniach zaawansowanych.
 - Edytor nut: przeciągane elementy przyciągają się do nut, znaczników, pętli i głowicy. N lub przycisk Przyciąganie to wyłącza, a Alt pomija podczas przeciągania. Nowa nuta to teraz Shift+N.

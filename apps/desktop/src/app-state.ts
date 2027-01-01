@@ -63,23 +63,18 @@ export async function start(): Promise<AppInfo> {
   const info = await commands.appInfo();
   setTexts(await commands.appTexts(navigator.language));
   setInfo(info);
-  showSettings(info.settings);
+  setSettings(info.settings);
   await listen<string>("room-changed", async ({ payload }) => {
     if (payload === "language") setTexts(await commands.appTexts(navigator.language));
-    if (payload === "room_effects") showSettings((await commands.appInfo()).settings);
+    if (payload === "room_effects") setSettings((await commands.appInfo()).settings);
   });
   return info;
-}
-
-function showSettings(next: Settings) {
-  setSettings(next);
-  document.documentElement.dataset.workTheme = next.lightTheme ? "light" : "dark";
 }
 
 /** Shows the change at once, then saves it. */
 export async function changeSettings(change: Partial<Settings>) {
   const next = { ...settings(), ...change };
-  showSettings(next);
+  setSettings(next);
   await attempt(commands.saveSettings(next));
 }
 

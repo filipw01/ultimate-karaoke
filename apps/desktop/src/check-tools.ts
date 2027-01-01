@@ -181,7 +181,7 @@ export async function checkThemes(page: string, selector: string) {
     }
     const box = content.getBoundingClientRect();
     expect(page + " is between the row and the foot", box.top >= one(".places")!.getBoundingClientRect().bottom && box.bottom <= one(".foot")!.getBoundingClientRect().top);
-    expect(page + " has the chosen theme", (content.closest<HTMLElement>("[data-theme]")?.dataset.theme === "light") === (lightTheme && !!content.closest(".workshop-place")));
+    expect(page + " has the chosen theme", (content.closest<HTMLElement>("[data-theme]")?.dataset.theme === "light") === (lightTheme && !!content.closest(".workshop-place") && selector !== ".uk-editor"));
     await picture(page + (lightTheme ? "-light" : "-dark"));
   }
   await changeSettings({ lightTheme: previous });

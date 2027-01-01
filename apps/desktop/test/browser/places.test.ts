@@ -269,6 +269,17 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.deepEqual([await count(".uk-editor"), await seen(".places"), await seen(".shell > .foot"), await seen("[data-job]")], [0, true, true, true]);
     });
 
+    test("it is dark also where the Workshop's cards are light, which they are again behind it", async () => {
+      const scheme = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).colorScheme`);
+      const ground = () => page.js<number[]>(`[...document.querySelector(".uke-roll canvas").getContext("2d").getImageData(300, 200, 1, 1).data].slice(0, 3)`);
+      await open();
+      assert.deepEqual([await scheme(".uk-editor"), await scheme(".workshop-windows"), await scheme(".uke-inspector")], ["dark", "dark", "dark"]);
+      const colours = await ground();
+      assert.ok(colours.every((part) => part < 90), `the notes' ground is dark: ${colours}`);
+      await close();
+      assert.deepEqual([await scheme(".workshop-place"), await scheme(".workshop-windows")], ["light", "light"]);
+    });
+
     test("the preview and the inspector open at the side; what is closed leaves its room to the notes", async () => {
       await open();
       const width = async () => (await box(".uke-roll")).reduce((_, right, i, [left]) => (i === 2 ? right - left! : _), 0);

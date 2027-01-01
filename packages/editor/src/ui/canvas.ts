@@ -203,7 +203,7 @@ export function runCanvas({ session, canvas, bar, theme, onFrame, onTip }: Canva
   });
   resized.observe(canvas.parentElement!);
   const palette = new MutationObserver(schedule);
-  palette.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-work-theme'] });
+  palette.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const endStage = session.onStage(schedule);
   return () => {
     events.abort();
