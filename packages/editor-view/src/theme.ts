@@ -82,6 +82,10 @@ export interface Theme {
   readonly paste: Color;
   readonly box: { readonly line: Color; readonly area: number };
 
+  /** Where what is dragged has snapped to, and where the blade cuts. */
+  readonly snap: Color;
+  readonly blade: Color;
+
   readonly pitchLine: Color;
   readonly recordedPitchLine: Color;
   readonly voice: SungColors;
@@ -125,6 +129,7 @@ export const DEFAULT_THEME: Theme = {
   loop: { line: '#ffcb47', area: 0.13, ruler: 0.27 },
   playhead: { playing: '#ffffff', paused: '#f5efff' },
   paste: '#69f0ae', box: { line: '#42a5f5', area: 0.09 },
+  snap: '#8fc5ff', blade: '#ff8a80',
   pitchLine: 'rgba(0, 220, 255, 0.55)', recordedPitchLine: 'rgba(80, 240, 120, 0.7)',
   voice: {
     normal: 'rgba(255, 80, 180, 0.45)', golden: 'rgba(255, 215, 0, 0.45)', rap: 'rgba(255, 152, 0, 0.45)',
@@ -144,6 +149,7 @@ export const LIGHT_THEME: Theme = {
   grid: { measure: '#928aad', beat: '#c2bbdb', half: '#dfdbef', single: '#ece8f8', measureClicked: '#5442ac', beatClicked: '#786ba6' },
   ruler: { background: '#ebe8f6', line: '#afa9c5', tick: '#756e90', label: '#302b48' },
   waveform: { background: '#f0effb', line: '#d3cde5', vocals: '#6753b3', edited: '#15775e', opacity: .73 },
+  snap: '#1f5fc0', blade: '#c4281a',
   selection: '#261550', playhead: { playing: '#171329', paused: '#362a68' },
   gap: '#855300', start: '#066f5c', end: '#a32e14', doubt: '#995300', flag: '#086844',
   loop: { line: '#905000', area: .08, ruler: .2 },

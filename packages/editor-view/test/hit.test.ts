@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { chartProblems } from '@uk/chart';
 import { addFlag, copy, pickDownbeat, setLoop, setStart, toggleAlign, togglePick } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
-import { cursorOf, hitAt, menuTargetAt, tipAt, tracedPitchAt } from '../src/index.ts';
+import { WORKSHOP_SIZES, cursorOf, cutAt, hitAt, lyricAt, menuTargetAt, notesBottom, tipAt, tracedPitchAt } from '../src/index.ts';
 import type { Hit, PitchTrack, Playback, Stage } from '../src/index.ts';
 import { open, paused, playing, select, stageOf, yOf } from './helpers.ts';
 
@@ -183,4 +183,20 @@ describe('what a menu is for', () => {
   test('while notes are waiting to be pasted only that', () => {
     assert.deepEqual(target(copy(select(song, 0)), 117, yOf(60)), { on: 'paste', beat: 12 });
   });
+});
+
+test('what the blade cuts, and what a double click writes', () => {
+  const cut = (x: number, y: number, playback = paused) => cutAt(stage, playback, { x, y });
+  assert.deepEqual(cut(124, yOf(60)), { id: 0, beat: 12 });
+  assert.deepEqual([cut(103, yOf(60)), cut(137, yOf(60)), cut(50, 200), cut(124, yOf(60), playing)], [null, null, null, null]);
+  const blade = { ...stage, blade: true };
+  assert.deepEqual([cursorOf({ ...blade, pointer: { x: 124, y: yOf(60) } }, paused), cursorOf({ ...blade, pointer: { x: 50, y: 200 } }, paused)], ['crosshair', 'default']);
+
+  assert.deepEqual([lyricAt(stage, paused, { x: 124, y: yOf(60) }), lyricAt(stage, paused, { x: 50, y: 200 })], [0, null]);
+  assert.deepEqual([lyricAt(stage, playing, { x: 124, y: yOf(60) }), lyricAt(blade, paused, { x: 124, y: yOf(60) })], [null, null]);
+  const workshop = stageOf(song, { sizes: WORKSHOP_SIZES });
+  const strip = notesBottom(workshop.view) + 5;
+  assert.deepEqual([lyricAt(workshop, paused, { x: 150, y: strip }), lyricAt(workshop, paused, { x: 250, y: strip })], [1, null]);
+  const duet = open(['P1', ': 10 4 60 a', 'P2', ': 10 4 72 b']);
+  assert.equal(lyricAt(stageOf(duet, { sizes: WORKSHOP_SIZES }), paused, { x: 120, y: strip }), 0, 'of the singer who is edited');
 });

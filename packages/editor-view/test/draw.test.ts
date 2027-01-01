@@ -300,3 +300,15 @@ test('Workshop ruler, lyrics and waveform use the same positions for drawing and
   assert.ok(canvas.painted.some(p => p.call === 'fillText' && p.args[0] === 'a' && p.args[2] === 332));
   assert.ok(canvas.in(theme.waveform.background).some(p => p.args[1] === 340));
 });
+
+test('where the blade cuts, and what something has snapped to', () => {
+  const blade: Stage = { ...stageOf(song), blade: true };
+  const line = (x: number, y: number, scene: Partial<Scene> = {}) =>
+    draw({ ...blade, pointer: { x, y } }, scene).in(theme.blade).map(p => [p.path[0]![0], p.alpha, p.dash.length]);
+  assert.deepEqual(line(123, yOf(60)), [[120, 1, 2]], 'at the beat');
+  assert.deepEqual(line(77, 200), [[77, 0.4, 2]], 'nothing to cut');
+  assert.deepEqual([line(123, yOf(60), { playing: true }), line(123, 20)], [[], []]);
+  const held = pointerDown(stageOf(song), paused, at(120, yOf(60))).stage;
+  const dragged = (x: number, alt = false) => uprights(draw(pointerMove(held, at(x, yOf(60), { alt })).stage), theme.snap);
+  assert.deepEqual([dragged(230), dragged(230, true), dragged(210)], [[250], [], []]);
+});

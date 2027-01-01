@@ -3,6 +3,7 @@ export * from './stage.ts';
 export * from './tracks.ts';
 export * from './sung.ts';
 export * from './hit.ts';
+export * from './snap.ts';
 export * from './gestures.ts';
 export * from './bar.ts';
 export * from './theme.ts';

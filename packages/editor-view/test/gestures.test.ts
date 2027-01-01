@@ -226,6 +226,78 @@ describe('picking and aligning', () => {
   });
 });
 
+describe('snapping', () => {
+  // Six pixels a beat: a note can miss its neighbour by one
+  const near = (editor: EditorState = song) => stageOf(editor, { zoom: 6 });
+  const x = (beat: number) => beat * 6;
+  const moved = (from: Stage, fromBeat: number, pitch: number, byBeats: number, keys = {}) => {
+    const { during, stage: after } = drag(from, [[x(fromBeat), yOf(pitch)], [x(fromBeat + byBeats), yOf(pitch)]], keys);
+    return { snapped: during.gesture?.snapped, notes: notes(after), steps: steps(after.editor), after };
+  };
+
+  test('a note goes to the one beside it, with either end, as one undo step', () => {
+    // Its end, 14, comes to 24 and to the line break at 25
+    const { snapped, notes: [first], steps: count } = moved(near(), 12, 60, 10);
+    assert.deepEqual([snapped, first, count], [25, ': 14 4 62 b_', 1]);
+    assert.ok(moved(near(), 12, 60, 10).notes.includes(': 21 4 60 a'));
+  });
+
+  test('not when it is switched off, nor with Alt, also pressed on the way; then beat by beat', () => {
+    for (const { snapped, notes: list, steps: count } of [
+      moved({ ...near(), snapping: false }, 12, 60, 10), moved(near(), 12, 60, 10, { alt: true }),
+    ]) assert.deepEqual([snapped, list.includes(': 20 4 60 a'), count], [null, true, 1]);
+    const held = pointerDown(near(), paused, at(x(12), yOf(60))).stage;
+    const snapped = pointerMove(held, at(x(22), yOf(60))).stage;
+    const free = pointerMove(snapped, at(x(22), yOf(60), { alt: true })).stage;
+    assert.deepEqual([snapped.gesture?.snapped, free.gesture?.snapped], [25, null]);
+  });
+
+  test('an edge, a line break, a flag and the loop; the line shows only where something has got to', () => {
+    assert.ok(moved(near(), 33.7, 64, 61).notes.includes(': 30 66 64 c_'), 'to the playhead at 96');
+    assert.ok(moved(near(), 25, 50, 4).notes.includes('- 30'));
+    assert.equal(moved(near(addFlag(song, 50)), 50, 50, -15).after.editor.flags[0]?.beat, 34);
+    assert.equal(moved(near(setLoop(song, 40, 80)), 40, 50, -5).after.editor.loop?.startBeat, 34);
+    assert.equal(moved(near(), 33.7, 64, -12).snapped, null, 'the note keeps a beat');
+  });
+
+  test('a cleanup range and the playhead, which are not on whole beats, only within reach', () => {
+    const range = (by: number) => drag(stage, [[400, 40], [400 + by, 40]]).stage.editor.chart.cleanup[0]!.startMs;
+    assert.deepEqual([range(-56), range(-50)], [2700, 2750]);
+    assert.deepEqual(drag(stage, [[965, 200], [303, 200]]).effects[1], { do: 'scrub', ms: 2500 });
+    assert.deepEqual(drag({ ...stage, snapping: false }, [[965, 200], [303, 200]]).effects[1], { do: 'scrub', ms: 2515 });
+  });
+});
+
+describe('the blade', () => {
+  const blade = (editor: EditorState = song): Stage => ({ ...stageOf(editor), blade: true });
+
+  test('a click splits the note there, at a whole beat, as one undo step', () => {
+    const { stage: after, effects } = drag(blade(), [[128, yOf(60)]]);
+    assert.deepEqual(notes(after).slice(0, 3), [': 10 3 60 a', ': 13 1 60 ~', ': 14 4 62 b_']);
+    assert.deepEqual([steps(after.editor), effects, after.gesture], [1, [], null]);
+    assert.deepEqual(show(undo(after.editor)), before);
+  });
+
+  test('a second click there, one at the edge, and a note of one beat change nothing', () => {
+    const once = drag(blade(), [[128, yOf(60)]]).stage;
+    assert.deepEqual(notes(drag(once, [[128, yOf(60)]]).stage), notes(once));
+    assert.deepEqual([notes(drag(blade(), [[103, yOf(60)]]).stage), notes(drag(once, [[135, yOf(60)]]).stage)], [before, notes(once)]);
+  });
+
+  test('nothing is dragged with it; elsewhere, with Alt and while the song plays a click moves the playhead', () => {
+    assert.deepEqual(notes(drag(blade(), [[128, yOf(60)], [300, yOf(66)]]).stage).length, 5);
+    assert.deepEqual(notes(drag(blade(), [[252, 200], [282, 200]]).stage), before);
+    for (const [x, y, keys, playback] of [[250, 200, {}, paused], [128, yOf(60), { alt: true }, paused], [128, yOf(60), {}, playing]] as const) {
+      const { stage: after, effects } = drag(blade(), [[x, y]], keys, playback);
+      assert.deepEqual([notes(after), effects], [before, [{ do: 'seek', ms: 1000 + x * 5 }]]);
+    }
+  });
+
+  test('also where the playhead stands over the note', () => {
+    assert.equal(notes(drag(blade(), [[120, yOf(60)]], {}, { ...paused, playheadMs: 1600 }).stage)[0], ': 10 2 60 a');
+  });
+});
+
 describe('what interrupts a drag', () => {
   const moving = pointerMove(pointerDown(stage, paused, at(120, yOf(60))).stage, at(200, yOf(62))).stage;
 

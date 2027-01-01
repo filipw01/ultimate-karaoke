@@ -6,6 +6,7 @@ import { beatAt, metronomeIntervals, msAt, snapTo } from '@uk/editor-model';
 import type { PickMode } from '@uk/editor-model';
 import { drawNotes, drawPaste } from './draw-notes.ts';
 import { drawCleanup, drawDots, drawPitchLine, drawSung, drawWaveform } from './draw-sound.ts';
+import { drawBlade, drawSnap } from './draw-tools.ts';
 import { hitAt, picked } from './hit.ts';
 import type { Scene } from './scene.ts';
 import { NO_DASH, drawDiamond, drawLevel, drawText, drawTriangle, drawUpright } from './shapes.ts';
@@ -55,6 +56,8 @@ export function drawFrame(ctx: Context, scene: Scene): void {
   drawPaste(ctx, scene);
   drawBox(ctx, scene);
   drawFlags(ctx, scene);
+  drawSnap(ctx, scene);
+  drawBlade(ctx, scene);
 }
 
 // ──── Behind the notes ────

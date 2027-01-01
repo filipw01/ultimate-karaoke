@@ -8,7 +8,7 @@ import type { CleanupRange, DoubtPlace, EditorState, Flag } from '@uk/editor-mod
 import { markersShown, playheadBeat, shownDownbeat } from './stage.ts';
 import type { Playback, Stage } from './stage.ts';
 import type { PitchTrack } from './tracks.ts';
-import { beatToX, noteHeight, waveTop, waveHeight, pitchToY, rulerTop, stepOf, xToBeat, yToPitch } from './viewport.ts';
+import { beatToX, noteHeight, notesBottom, waveTop, waveHeight, pitchToY, rulerTop, stepOf, xToBeat, yToPitch } from './viewport.ts';
 import type { Point, Viewport } from './viewport.ts';
 
 /** How near is near enough, in pixels. */
@@ -121,6 +121,7 @@ export function cursorOf(stage: Stage, playback: Playback): Cursor {
   if (!pointer) return 'default';
   if (editor.pickMode) return picked(editor, view, pointer.x) ? 'crosshair' : 'not-allowed';
   if (editor.clipboard) return 'crosshair';
+  if (stage.blade && !playback.playing && noteAt(editor, view, pointer)) return 'crosshair';
   const hit = hitAt(stage, playback, pointer);
   switch (hit.on) {
     case 'cleanup': return hit.range.recorded ? 'default' : hit.part === 'range' ? 'move' : 'col-resize';
@@ -138,6 +139,22 @@ function gestureCursor(kind: NonNullable<Stage['gesture']>['kind']): Cursor {
     case 'box': case 'tone': return 'default';
     default: return 'col-resize';
   }
+}
+
+/** Where the blade would cut the note under a point: at a whole beat inside it. null: there is nothing to cut. */
+export function cutAt({ editor, view }: Stage, playback: Playback, point: Point): { readonly id: number; readonly beat: number } | null {
+  const note = playback.playing ? null : noteAt(editor, view, point);
+  const beat = Math.round(xToBeat(view, point.x));
+  return note && beat > note.startBeat && beat < endOf(note) ? { id: note.id, beat } : null;
+}
+
+/** The note whose text a double click at this point writes: the one there, or the syllable in the strip below the notes. */
+export function lyricAt({ editor, view, blade }: Stage, playback: Playback, point: Point): number | null {
+  if (playback.playing || blade || editor.pickMode) return null;
+  const inStrip = !!view.sizes.workshopLyrics && point.y >= notesBottom(view) && point.y < notesBottom(view) + view.sizes.workshopLyrics;
+  if (!inStrip) return noteAt(editor, view, point)?.id ?? null;
+  const beat = xToBeat(view, point.x);
+  return editor.chart.notes.findLast(n => isNote(n) && isEditable(editor, n) && beat >= n.startBeat && beat < endOf(n))?.id ?? null;
 }
 
 /** The chart after a click at x while something is picked; null if it would be refused. */
