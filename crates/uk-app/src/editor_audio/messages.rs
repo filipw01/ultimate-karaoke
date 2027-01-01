@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// What is heard: the song's vocals, the vocals with the cleanup, or the full mix.
+/// What is heard: the song's vocals, the vocals with the cleanup, the full mix, or the music without the voice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
@@ -11,6 +11,7 @@ pub enum Source {
     Vocals,
     Edited,
     Original,
+    Instrumental,
 }
 
 /// Where the engine gives the sources the song has.
@@ -24,6 +25,8 @@ pub struct Addresses {
     pub edited: Option<String>,
     #[serde(default)]
     pub original: Option<String>,
+    #[serde(default)]
+    pub instrumental: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -84,7 +84,7 @@ fn setup() -> Setup {
 fn setup_in(room: Arc<Room>, desk: Arc<Desk>) -> Setup {
     let folder = tempfile::tempdir().unwrap();
     let files: Arc<Mutex<HashMap<String, PathBuf>>> = Arc::default();
-    for (address, samples) in [("v", tone(220.0, 0.5, 4.0)), ("o", click_at(CLICK_AT_SEC, 5.0))] {
+    for (address, samples) in [("v", tone(220.0, 0.5, 4.0)), ("o", click_at(CLICK_AT_SEC, 5.0)), ("i", tone(330.0, 0.2, 4.0))] {
         let path = folder.path().join(address);
         write(&path, &samples);
         files.lock().unwrap().insert(address.into(), path);
@@ -103,7 +103,12 @@ fn setup_in(room: Arc<Room>, desk: Arc<Desk>) -> Setup {
 
 impl Setup {
     fn open(&self) -> f64 {
-        let addresses = Addresses { vocals: Some("v".into()), original: Some("o".into()), edited: Some("not there".into()) };
+        let addresses = Addresses {
+            vocals: Some("v".into()),
+            original: Some("o".into()),
+            edited: Some("not there".into()),
+            instrumental: Some("i".into()),
+        };
         self.audio.open(&addresses).unwrap().duration_ms
     }
 
@@ -209,6 +214,8 @@ fn another_source_is_heard_in_the_same_place() {
     let jump = setup.playback().last().unwrap().jump;
     setup.send(mix(Source::Original));
     until("the mix, which is quiet there", || setup.room.loudness(30) < 0.01);
+    setup.send(mix(Source::Instrumental));
+    until("the music alone", || (0.15..0.25).contains(&setup.room.loudness(30)));
     setup.send(mix(Source::Vocals));
     until("the vocals again", || setup.room.loudness(30) > 0.4);
     assert_eq!(jump, setup.playback().last().unwrap().jump);
@@ -536,6 +543,7 @@ fn speaks_the_pages_json() {
         (r#"{"type":"loop","loop":null}"#, EditorCommand::Loop { r#loop: None }),
         (r#"{"type":"speed","speed":0.25}"#, EditorCommand::Speed { speed: 0.25 }),
         (r#"{"type":"mix","mix":{"source":"original","song":1,"tones":0.25,"clicks":0.3}}"#, mix(Source::Original)),
+        (r#"{"type":"mix","mix":{"source":"instrumental","song":1,"tones":0.25,"clicks":0.3}}"#, mix(Source::Instrumental)),
         (r#"{"type":"tone","pitch":60,"lengthMs":null}"#, EditorCommand::Tone { pitch: Some(60.0), length_ms: None }),
         (
             r#"{"type":"plan","plan":{"tones":[{"startMs":1,"endMs":2,"pitch":60}],"clicks":[{"atMs":3,"accent":true}]}}"#,
