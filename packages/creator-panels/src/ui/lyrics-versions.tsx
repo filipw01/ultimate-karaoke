@@ -79,13 +79,19 @@ function Versions(props: LyricsVersionsProps) {
         )}
       </Show>
       <form
-        class="ukc-row" onSubmit={event => {
+        class="ukc-row ukc-asked" onSubmit={event => {
           event.preventDefault();
           if (canSearch()) void search();
         }}
       >
-        <input class="text ukc-grow" aria-label={t('create.artist')} placeholder={t('create.artist')} spellcheck={false} value={artist()} onInput={event => setArtist(event.currentTarget.value)} />
-        <input class="text ukc-grow" aria-label={t('create.title')} placeholder={t('create.title')} spellcheck={false} value={title()} onInput={event => setTitle(event.currentTarget.value)} />
+        <label class="ukc-field ukc-grow">
+          <span class="small muted">{t('create.artist')}</span>
+          <input class="text" spellcheck={false} value={artist()} onInput={event => setArtist(event.currentTarget.value)} />
+        </label>
+        <label class="ukc-field ukc-grow">
+          <span class="small muted">{t('create.title')}</span>
+          <input class="text" spellcheck={false} value={title()} onInput={event => setTitle(event.currentTarget.value)} />
+        </label>
         <button class="button" disabled={!canSearch()}>{t('create.lyrics_search')}</button>
       </form>
       <p class="small muted">{t('create.lyrics_only_search')}</p>

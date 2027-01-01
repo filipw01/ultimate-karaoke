@@ -20,6 +20,14 @@ describe('lyrics and the USDB account, in a browser', { skip: chromium ? false :
     };
     const USE = '.ukc-foot .go';
 
+    test('the filled fields say which is the artist and which the title', async () => {
+      await on.show('lyrics');
+      assert.deepEqual(
+        await on.page.js(`[...document.querySelectorAll('.ukc-asked label')].map(one => [one.textContent, one.querySelector('input').value, one.firstElementChild.offsetHeight > 0])`),
+        [['Artist', 'ABBA', true], ['Title', 'Honey', true]],
+      );
+    });
+
     test('looked up at once, read, used', async () => {
       await on.show('lyrics');
       assert.deepEqual(await on.calls(), ['searchLyricsOnline p9 ABBA / Honey']);
@@ -44,7 +52,7 @@ describe('lyrics and the USDB account, in a browser', { skip: chromium ? false :
       assert.deepEqual([await on.isOff(USE), await on.count('.ukc-version.on')], [true, 0]);
       assert.match((await on.text('.ukc-list'))!, /No exact match/);
       await on.calls();
-      await on.type('form [aria-label="Title"]', 'Honey Honey');
+      await on.type('.ukc-asked label:nth-child(2) input', 'Honey Honey');
       await on.click('form .button');
       assert.deepEqual(await on.calls(), ['searchLyricsOnline p9 ABBA / Honey Honey']);
     });

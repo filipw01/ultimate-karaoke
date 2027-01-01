@@ -75,13 +75,23 @@
 .ukc-select {
   width: 280px;
   max-width: 60%;
-  height: 34px;
-  padding: 0 var(--space-2);
+  height: 2.3em;
+  padding: 0 2.2em 0 .8em;
   border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  background: var(--surface-container-low);
+  border-radius: .65em;
+  appearance: none;
+  /* The arrow, in two halves */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 1.15em top 55% / .32em .32em no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) right .83em top 55% / .32em .32em no-repeat,
+    var(--surface);
   color: inherit;
   font: inherit;
+}
+
+.ukc-select option {
+  background: var(--surface-container-low);
+  color: var(--on-surface);
 }
 
 .ukc-progress {
@@ -306,7 +316,20 @@ dialog.ukc-preview {
 /* ──── Versions of the lyrics ──── */
 
 .ukc-dialog.ukc-wide {
-  width: 860px;
+  width: min(58em, 92vw);
+}
+
+/* The button stands beside the fields, not their names */
+.ukc-asked {
+  align-items: end;
+}
+
+.ukc-asked input {
+  width: 100%;
+}
+
+.ukc-dialog .ukc-asked .button {
+  min-height: 2.5em;
 }
 
 .ukc-warn {
@@ -346,10 +369,10 @@ dialog.ukc-preview {
 .ukc-version {
   display: flex;
   align-items: start;
-  gap: var(--space-2);
-  padding: var(--space-2);
+  gap: .7em;
+  padding: .6em .75em;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: .8em;
 }
 
 .ukc-version:hover {
@@ -363,8 +386,16 @@ dialog.ukc-preview {
 
 .ukc-version input {
   flex: none;
-  margin: 3px 0 0;
-  accent-color: var(--primary);
+  width: 1.15em;
+  height: 1.15em;
+  margin: .1em 0 0;
+  border: 2px solid var(--on-surface-variant);
+  border-radius: 50%;
+  appearance: none;
+}
+
+.ukc-version input:checked {
+  border: .36em solid var(--primary);
 }
 
 .ukc-marks {
