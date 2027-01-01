@@ -37,6 +37,8 @@ export interface Viewport {
   readonly zoom: number;
   /** The waveform's height; 0: hidden. */
   readonly waveform: number;
+  /** What lies under the waveform in the Workshop layout: the music's track, and the strip of a folded one. Left out: nothing. */
+  readonly below?: number;
   /** The pitches shown. */
   readonly pitches: { readonly min: number; readonly max: number };
   readonly sizes: Sizes;
@@ -78,7 +80,7 @@ export const notesTop = (view: Viewport): number =>
 export const rulerTop = (view: Viewport): number =>
   view.sizes.workshopLyrics ? view.sizes.markers : view.height - view.sizes.ruler;
 
-export const waveTop = (view: Viewport): number => view.sizes.workshopLyrics ? view.height - view.waveform : 0;
+export const waveTop = (view: Viewport): number => view.sizes.workshopLyrics ? view.height - view.waveform - (view.below ?? 0) : 0;
 export const waveHeight = (view: Viewport): number => view.sizes.workshopLyrics ? view.waveform : notesTop(view);
 export const notesBottom = (view: Viewport): number =>
   view.sizes.workshopLyrics ? waveTop(view) - view.sizes.workshopLyrics : rulerTop(view);

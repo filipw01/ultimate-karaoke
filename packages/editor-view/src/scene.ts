@@ -15,6 +15,8 @@ export interface Scene extends Stage, Playback {
   /** The waveform of the sound that plays; `edited`: of the edited vocals, in their own colour. */
   readonly peaks?: Peaks | null;
   readonly edited?: boolean;
+  /** The track of the music, at the bottom; `peaks` is null while it is folded or not there yet. Left out: the song has none. */
+  readonly music?: { readonly height: number; readonly peaks: Peaks | null } | null;
   /** The cleanup range that is being recorded or will be. */
   readonly recording?: { readonly id: number; readonly running: boolean } | null;
 

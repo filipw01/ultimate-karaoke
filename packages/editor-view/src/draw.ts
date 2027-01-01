@@ -4,6 +4,7 @@
  */
 import { beatAt, clamp, metronomeIntervals, msAt, rangeBeats, snapTo } from '@uk/editor-model';
 import type { PickMode } from '@uk/editor-model';
+import { drawMusic } from './draw-music.ts';
 import { drawNotes, drawPaste } from './draw-notes.ts';
 import { drawCleanup, drawDots, drawPitchLine, drawSung, drawWaveform } from './draw-sound.ts';
 import { drawBlade, drawSnap } from './draw-tools.ts';
@@ -35,6 +36,7 @@ export function drawFrame(ctx: Context, scene: Scene): void {
 
   drawWaveform(ctx, scene);
   drawCleanup(ctx, scene);
+  drawMusic(ctx, scene);
   drawRows(ctx, scene);
   drawGrid(ctx, scene);
   drawLyrics(ctx, scene);

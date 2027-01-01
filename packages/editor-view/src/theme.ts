@@ -38,7 +38,7 @@ export interface Theme {
   readonly ruler: { readonly background: Color; readonly line: Color; readonly tick: Color; readonly label: Color; /** A syllable that is sung right now. */ readonly now: Color };
 
   readonly waveform: {
-    readonly background: Color; readonly line: Color; readonly vocals: Color; readonly edited: Color; readonly opacity: number;
+    readonly background: Color; readonly line: Color; readonly vocals: Color; readonly edited: Color; readonly music: Color; readonly opacity: number;
   };
   /** A range of the vocals: muted, sung again, waiting to be recorded, being recorded. */
   readonly cleanup: {
@@ -109,7 +109,7 @@ export const DEFAULT_THEME: Theme = {
     measure: '#7070cc', beat: '#404078', half: '#30305a', single: '#252545', measureClicked: '#a0a0ff', beatClicked: '#8888ee',
   },
   ruler: { background: '#19162d', line: '#383452', tick: '#918ba9', label: '#d3cfe8', now: '#8fc5ff' },
-  waveform: { background: '#151229', line: '#383452', vocals: '#a698ed', edited: '#68d4b0', opacity: 0.66 },
+  waveform: { background: '#151229', line: '#383452', vocals: '#a698ed', edited: '#68d4b0', music: '#5fae9b', opacity: 0.66 },
   cleanup: {
     muted: 'rgba(255, 107, 107, 0.4)', mutedSelected: 'rgba(255, 107, 107, 0.52)', mutedEdge: '#ff6b6b',
     recorded: 'rgba(100, 220, 100, 0.22)', recordedSelected: 'rgba(100, 220, 100, 0.38)', recordedEdge: '#80e080',
@@ -153,7 +153,7 @@ export const LIGHT_THEME: Theme = {
   rows: { line: '#e7e4f2', octave: '#c4bfd9', label: '#544f69' },
   grid: { measure: '#928aad', beat: '#c2bbdb', half: '#dfdbef', single: '#ece8f8', measureClicked: '#5442ac', beatClicked: '#786ba6' },
   ruler: { background: '#ebe8f6', line: '#afa9c5', tick: '#756e90', label: '#302b48', now: '#2453c4' },
-  waveform: { background: '#f0effb', line: '#d3cde5', vocals: '#6753b3', edited: '#15775e', opacity: .73 },
+  waveform: { background: '#f0effb', line: '#d3cde5', vocals: '#6753b3', edited: '#15775e', music: '#2c8371', opacity: .73 },
   snap: '#1f5fc0', blade: '#c4281a',
   selection: '#261550', playhead: { line: '#d9261c', text: '#ffffff', hover: 'rgba(24, 19, 45, 0.4)' },
   strip: { shade: 'rgba(92, 82, 130, 0.22)', frame: '#3d3267', sound: 0.4 },
