@@ -9,7 +9,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 
 - **Kind**: `model` is built here and tested. `view` is built in [packages/editor-view](../editor-view) and tested: drawing,
   hit-testing, gestures, scrolling. `app` is left for `apps/desktop`: buttons, fields, menus, windows. `audio` is the Rust
-  core (the web view plays and records nothing). `engine` is a call to the Python engine, with `packages/engine-client`.
+  core (the web view plays and records nothing that is heard; the preview's video is silent and follows the core's clock). `engine` is a call to the Python engine, with `packages/engine-client`.
 - **Tests** are `file: name` in `test/`, or `view/file: name` in `packages/editor-view/test/`, where the name is a `describe`
   or a `test`. `test/parity.test.ts` checks that every model and view row names its functions and tests, and that they
   exist. The functions are the model's, the view's or those of packages/chart.
@@ -206,6 +206,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | A moved note stays on the screen; scrolling at the edges while dragging | view | `showSelection` `scrollAtEdge` | `view/viewport: what the arrow keys move stays on the screen`, `view/viewport: at the edges while dragging: faster further out`, `view/gestures: beyond the edge the view scrolls and the note comes along, also when only that is repeated` | ✔ |
 | ←/→ with nothing selected move the playhead a beat, with Shift a second | model, app | `lookUpKey` | `keymap: the arrows` | ✔ `editor/keys: with nothing selected the arrows move the playhead: a beat, with Shift a second` |
 | The song's lines under the preview: the one sung is marked and in view, a click goes there, a duet says whose it is | app | | | ✔ `editor/lines: it follows edits at once: the text, and a line that begins elsewhere`, `editor/lyrics.browser: a click takes the playhead to the line, marks it, and gives the keyboard back to the notes`, `editor/lyrics.browser: a duet says whose line it is` |
+| The song's own video in the preview, silent and in step with the playhead; without one the background or the cover | app | | | ✔ `editor/video.browser: standing, sought, playing, stopped, at other speeds: within 0.1 s of the playhead`, `editor/video.browser: wound with J and L it goes along; stopped, it is at the place`, `editor/video.browser: what cannot be shown is passed over; with nothing left, and without a video, the ground stays`. The app says where the file is |
 | J, K, L wind, stop and play, as in DaVinci Resolve | model, app | `lookUpKey` | `keymap: what the view has to do is left to it` | ✔ `editor/keys: L plays, then winds on twice as fast with every press; K stops there` |
 | Menus: note, line break, group, flag, range, waveform, empty place | view, app | `openMenu` `menuTargetAt` | `view/hit: what a menu is for` | ✔ `editor/parts: menus` |
 | Toolbar layout: hide tools | app | `EDITOR_TOOLS` (packages/chart) | | ✔ `editor/session: the toolbar's layout is kept for all songs`, `editor/parts: a hidden tool shows while it is in use` |

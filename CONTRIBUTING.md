@@ -23,7 +23,7 @@ recordings or lyrics** that are not yours to share.
 
 - **No media in the web view**: no `<audio>`, `<video>`, WebAudio, `getUserMedia`, `MediaRecorder` or iframe for anything the
   user hears, sings into or is scored on, and no `setTimeout` or animation frame as a time source. The Rust core plays,
-  records and keeps time; the page draws.
+  records and keeps time; the page draws. The one `<video>` is the editor's preview: silent, and it follows the core's clock.
 - **The song engine (`creator/backend/`) is not rewritten.** Changes are additions: new functions in
   `creator/backend/services/` with unit tests, new endpoints next to the old ones, new parameters whose default behaves as
   before. No change of models, versions or defaults.

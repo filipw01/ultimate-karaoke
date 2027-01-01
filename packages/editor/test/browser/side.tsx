@@ -1,6 +1,8 @@
 /** The editor with a longer song, or a duet, for what stands beside the roll. */
 import { render } from '@solidjs/web';
+import { beatToX, pitchToY } from '@uk/editor-view';
 import { FakeAudio, FakeEngine, memorySettings, songOf } from '../../demo/fakes.ts';
+import { Session } from '../../src/session.ts';
 import type { TextKey } from '../../src/texts.ts';
 import { Editor } from '../../src/ui/editor.tsx';
 
@@ -23,9 +25,27 @@ const engine = new FakeEngine(songs);
 const audio = new FakeAudio({ now: () => performance.now(), durationMs: 90_000 });
 setInterval(() => audio.tick(), 50);
 
+/** The open one, to compare what is shown with where its playhead is. */
+let session: Session | undefined;
+const { frame } = Session.prototype;
+Session.prototype.frame = function (this: Session) {
+  session = this;
+  frame.call(this);
+};
+
+const videos: string[] = [];
 let takeAway = () => {};
 globalThis.test = {
-  audio, engine, songs,
+  audio, engine, songs, videos,
+  get session() {
+    return session;
+  },
+  /** The middle of a note, on the roll. */
+  pointOf: ({ startBeat, duration, pitch }: { startBeat: number; duration: number; pitch: number }) =>
+    ({ x: beatToX(session!.stage.view, startBeat + duration / 2), y: pitchToY(session!.stage.view, pitch) }),
+  addVideo(base64: string) {
+    videos.push(URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), letter => letter.charCodeAt(0))], { type: 'video/webm' })));
+  },
   async show(session: keyof typeof songs, panels = { preview: true, inspector: true }) {
     takeAway();
     const settings = memorySettings();
@@ -34,7 +54,7 @@ globalThis.test = {
       <Editor
         session={session} engine={engine} audio={audio} language="en"
         t={(key, ...args) => (TEXTS[key] ?? key).replace(/\{(\d)\}/g, (placeholder, i) => String(args[i] ?? placeholder))}
-        host={{ close() {}, settings }}
+        host={{ close() {}, settings, songVideo: () => videos }}
       />
     ), document.getElementById('app')!);
   },

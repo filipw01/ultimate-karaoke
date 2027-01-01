@@ -4,6 +4,7 @@ import { Show, createEffect, createMemo } from "solid-js";
 import { type Targets, type View, info, say, setView } from "../app-state";
 import { type SongRow, commands, events } from "../bindings";
 import { videoPreview } from "../game/video-preview";
+import { videoOf } from "../library/picture";
 import { result } from "../library/state";
 import { noSound } from "../sound/audio";
 import { language, t } from "../texts";
@@ -69,6 +70,12 @@ const host = {
   },
   knownTags: async () => result()?.filters.tags.map((tag) => tag.value) ?? [],
   videoPreview,
+  // The song's folder has the one the TV shows. The engine has its copy of a song opened from elsewhere, and answers 404 without one
+  songVideo: () => {
+    const { song, session } = editing() ?? {};
+    const engine = client();
+    return [...(song ? [videoOf(song.id)] : []), ...(engine && session ? [engine.getDownloadVideoUrl(session)] : [])];
+  },
   settings: {
     read: (key: string) => commands.editorSetting(key),
     write: async (key: string, value: string) => void (await commands.saveEditorSetting(key, value)),

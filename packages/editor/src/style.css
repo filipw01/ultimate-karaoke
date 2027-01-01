@@ -1153,8 +1153,10 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-toolbar .uke-play { width: 2.8em; }
 .uke-side { grid-area: 3 / 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .55em; }
 .uke-side > .uke-offer { flex: none; padding: .7em; border-radius: .65em; background: var(--uke-card); font-size: .92em; }
-.uke-preview { flex: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .65em; background: #0d0b1a; }
-.uke-preview canvas { display: block; width: 100%; height: 100%; }
+.uke-preview { position: relative; flex: none; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .65em; background: #0d0b1a; }
+.uke-preview canvas { position: relative; display: block; width: 100%; height: 100%; }
+/* Behind the game's drawing, which leaves it free only once it has a picture */
+.uke-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; pointer-events: none; }
 .uke-lyrics {
   position: relative;
   flex: 1;

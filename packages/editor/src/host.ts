@@ -20,6 +20,10 @@ export interface EditorHost {
   /** Plays a YouTube video before it is chosen, sound and picture. Left out: no preview is offered. */
   readonly videoPreview?: VideoPreviewHost;
 
+  /** Addresses of the open song's own video file, for the picture behind the preview; it is played without sound. The first one the web
+   * view can show is taken. Left out, or none of them: the preview has the background or the cover. */
+  songVideo?(): readonly string[];
+
   readonly settings: SettingsStore;
 }
 

@@ -53,6 +53,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
           : path === "/setup/status" ? { ffmpeg: true, demucs: true, whisperx: true, wav2vec2: true, aligner: true, pitch: true, notes: true, missing_packages: [], ...lacks }
           : path === "/setup/downloads" ? { downloads: songNeeds }
           : path.startsWith("/editor-data/") ? { success: true, session_id: "s6", bpm: 300, gap_ms: 1000, beat_phase_ms: 0, audio_duration: 60, syllable_timings: [], ultrastar_content: ${JSON.stringify(CHART)}, vocal_url: "", has_vocals: true, has_original: false, has_edits: false, edit_count: 0, last_saved: null, cleanup_segments: [] }
+          : path.startsWith("/song-output/") ? { path: null, saving: false, error: null, video_status: null, include_video: true, video_url: "", video_gap: 0 }
           : body?.dry_run ? { rerun: ["download", "separate", "lyrics", "tempo", "pitch", "align", "notes", "write"], reused: [], settings: {} }
           : { queued: [], refused: [] };
         return new Response(JSON.stringify(answer), { headers: { "content-type": "application/json" } });
@@ -285,6 +286,21 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       const colors = () => page.js<number>(`(() => { const c = document.querySelector(".uke-preview canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; const all = new Set(); for (let i = 0; i < d.length; i += 4) all.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return all.size; })()`);
       assert.ok((await colors()) > 100, "the game is drawn");
       assert.equal(await page.js(`kept["editor.panels"]`), '{"preview":true,"inspector":false}', "kept for the next song");
+      await close();
+    });
+
+    test("the preview asks for the song's own video by the song, then for the engine's copy, and never by a path", async () => {
+      await open();
+      await page.js(`window.films = []; (() => {
+        const { set, get } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+        Object.defineProperty(HTMLMediaElement.prototype, "src", { configurable: true, get, set(address) { films.push(address); set.call(this, address); } });
+      })(); 0`);
+      await press('.uke-toolbar [aria-label="Preview"]');
+      await wait(500);
+      const [own, engines, ...more] = await page.js<string[]>("films");
+      assert.match(own!, /^picture:\/\/localhost\/video\/[^/]+$/);
+      assert.equal(engines, "http://127.0.0.1:1/api/download-video/s6");
+      assert.deepEqual(more, []);
       await close();
     });
 

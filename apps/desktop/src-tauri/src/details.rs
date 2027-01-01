@@ -1,11 +1,14 @@
 //! The Details popup and the pictures: what is read from a song's folder when the host asks for it.
 
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use specta::Type;
 use tauri::http;
 use uk_core::localization::text;
+use uk_core::songbook::ByteRange;
 use uk_core::songbook::preview_clip::{self, PreviewStartReason};
 use uk_core::songs::ultrastar_parser::parse_header;
 use uk_core::songs::{FileExistence, Song, SongPicture, SongSummary, problems};
@@ -193,6 +196,59 @@ pub fn serve_file(path: Option<impl AsRef<Path>>) -> http::Response<Vec<u8>> {
     answer.expect("a fixed answer is valid")
 }
 
+/// The most of a video in one answer; the page asks for the rest.
+const VIDEO_PART: u64 = 1 << 20;
+
+/// Answers `picture://localhost/video/<song id>`, in parts: the video the song's chart names, for the editor's silent
+/// preview. Only out of the song's own folder, whatever the chart says.
+pub fn serve_video(song: Option<Song>, range: Option<&str>) -> http::Response<Vec<u8>> {
+    let refused = |status: u16| http::Response::builder().status(status).body(Vec::new()).expect("a fixed answer is valid");
+    let Some(path) = song.as_ref().and_then(own_video) else { return refused(404) };
+    match video_part(&path, range) {
+        Ok(part) => part.unwrap_or_else(|| refused(416)),
+        Err(_) => refused(404),
+    }
+}
+
+fn own_video(song: &Song) -> Option<PathBuf> {
+    let folder = Path::new(song.txt_path.as_deref()?).parent()?.canonicalize().ok()?;
+    let video = Path::new(song.video_path.as_deref()?).canonicalize().ok()?;
+    (video.starts_with(folder) && video.is_file()).then_some(video)
+}
+
+/// `None`: the file has no such range.
+fn video_part(path: &Path, range: Option<&str>) -> std::io::Result<Option<http::Response<Vec<u8>>>> {
+    let mut file = File::open(path)?;
+    let length = file.metadata()?.len();
+    let Some(asked) = ByteRange::parse(range, length) else { return Ok(None) };
+    let count = if asked.is_partial { asked.count().min(VIDEO_PART) } else { asked.count() };
+    let mut bytes = Vec::new();
+    file.seek(SeekFrom::Start(asked.from))?;
+    file.take(count).read_to_end(&mut bytes)?;
+    let answer = http::Response::builder()
+        .header("Content-Type", video_type(path))
+        .header("Accept-Ranges", "bytes")
+        .header("Cache-Control", "no-cache");
+    let answer = if asked.is_partial {
+        answer.status(206).header("Content-Range", format!("bytes {}-{}/{length}", asked.from, asked.from + count - 1))
+    } else {
+        answer
+    };
+    Ok(Some(answer.body(bytes).expect("digits are a header")))
+}
+
+fn video_type(path: &Path) -> &'static str {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase().as_str() {
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "mkv" => "video/x-matroska",
+        "mpg" | "mpeg" => "video/mpeg",
+        "avi" | "divx" => "video/x-msvideo",
+        _ => "application/octet-stream",
+    }
+}
+
 /// By its first bytes: covers with a wrong ending are common.
 fn image_type(bytes: &[u8]) -> &'static str {
     match bytes {
@@ -271,5 +327,35 @@ mod tests {
         std::fs::write(folder.path().join("cover.jpg"), [0x89, b'P', b'N', b'G', 1]).unwrap();
         assert_eq!(serve_cover(Some(song)).status(), 200);
         assert_eq!(serve_cover(None).status(), 404);
+    }
+
+    #[test]
+    fn a_video_is_served_in_parts_and_only_from_the_songs_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("song");
+        std::fs::create_dir(&folder).unwrap();
+        let song = song(&folder);
+        let named = |name: &str| Some(Song { video_path: Some(folder.join(name).to_string_lossy().into()), ..song.clone() });
+        let bytes: Vec<u8> = (0..VIDEO_PART + 10).map(|i| i as u8).collect();
+        std::fs::write(folder.join("video.mp4"), &bytes).unwrap();
+        std::fs::write(root.path().join("other.mp4"), "private").unwrap();
+
+        let part = serve_video(named("video.mp4"), Some("bytes=3-6"));
+        assert_eq!((part.status().as_u16(), part.body().as_slice()), (206, &bytes[3..7]));
+        assert_eq!(part.headers()["Content-Range"].to_str().unwrap(), format!("bytes 3-6/{}", bytes.len()));
+        assert_eq!(part.headers()["Content-Type"].to_str().unwrap(), "video/mp4");
+        assert_eq!(serve_video(named("video.mp4"), Some("bytes=0-")).body().len() as u64, VIDEO_PART);
+        assert_eq!(serve_video(named("video.mp4"), None).body(), &bytes);
+        assert_eq!(serve_video(named("video.mp4"), Some("bytes=99999999-")).status(), 416);
+
+        assert_eq!(serve_video(named("../other.mp4"), None).status(), 404);
+        assert_eq!(serve_video(named("gone.mp4"), None).status(), 404);
+        assert_eq!(serve_video(Some(song.clone()), None).status(), 404);
+        assert_eq!(serve_video(None, None).status(), 404);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.path().join("other.mp4"), folder.join("link.mp4")).unwrap();
+            assert_eq!(serve_video(named("link.mp4"), None).status(), 404);
+        }
     }
 }
