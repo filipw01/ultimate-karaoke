@@ -4,6 +4,7 @@ import { runCanvas } from './canvas.ts';
 import type { ShownTip } from './canvas.ts';
 import { useEditor } from './context.ts';
 import { Find } from './find.tsx';
+import { RangeChip } from './range.tsx';
 import { playheadBeat } from '@uk/editor-view';
 import { Tool } from './controls.tsx';
 import { ContextMenu } from './menu.tsx';
@@ -53,7 +54,9 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
         <Show when={state().menu}><ContextMenu /></Show>
       </div>
       <StatusLine />
-      <div class="uke-bar" inert={state().record?.phase === 'recording'} title={t('editor.song_bar')}><canvas ref={el => (bar = el)} /></div>
+      <div class="uke-bar" inert={state().record?.phase === 'recording'}>
+        <canvas ref={el => (bar = el)} tabindex={0} role="slider" aria-label={t('editor.song_bar')} title={t('editor.song_bar')} />
+      </div>
     </>
   );
 }
@@ -83,6 +86,7 @@ function StatusLine() {
           <Tool name={t('editor.deselect')} icon="close" onClick={() => session.deselect()} />
         </span>
       </Show>
+      <RangeChip />
       <Mode />
       <span class="uke-gap" />
       <Show when={(state().singing || state().tracing) && state().record?.phase !== 'recording'}>

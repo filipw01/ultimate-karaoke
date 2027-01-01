@@ -7,18 +7,22 @@
 import { parseHiddenTools, toggledTools } from '@uk/chart';
 import type { EditorToolId } from '@uk/chart';
 import {
-  applyChartText, beatAt, bpmConcern, change, clearSelection, dismissDoubts, doubtKey, endTyping, findNotes, flagsJson, isEditable, keyName, loopMs, lookUpKey, markLocalSaved, markSaved, msAt, namesOf,
-  multipliedBpm, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest, scrollRange, secondsOf, selectAll, selectNote,
-  lyricOf, nextLyric, setBpm, setDoubts, setLyric, setSessionNotes, setSong, setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
+  applyChartText, aroundSelection, beatAt, bpmConcern, change, clearSelection, dismissDoubts, doubtKey, endTyping,
+  findNotes, flagsJson, isEditable, keyName, lineAt, lookUpKey, loopMs, lyricOf, markLocalSaved, markSaved, msAt,
+  multipliedBpm, namesOf, nextLyric, nextMatch, nextPlace, nextProblem, openChart, primaryNote, runKey, saveRequest,
+  scrollRange, secondsOf, selectAll, selectNote, setBpm, setDoubts, setLyric, setSessionNotes, setSong,
+  setSongDuration, setText, setWordEnd, tap, tappedBpm, togglePick, unsaved,
 } from '@uk/editor-model';
 import type { EditTool, EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, Song, WhoseNotes } from '@uk/editor-model';
 import {
-  arrange, arrangedFor, beatToX, cancelGesture, centerOn, changeEditor, createStage, createViewport, doubleClick, follow, insideSong,
-  keyContext, lyricAt, middleBeat, openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
-  scrollToBar, settle, showBeat, showPlayhead, showSelection, stepOf, wheel, zoomTo,
+  ZOOM, arrange, arrangedFor, barBeat, barPartAt, barWindow, beatToX, cancelGesture, centerOn, changeEditor,
+  createStage, createViewport, doubleClick, dragBar, follow, insideSong, isWhole, keyContext, lyricAt, middleBeat,
+  openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
+  scrollToBar, settle, showBeat, showPlayhead, showSelection, showSpan, showWhole, sliderOf, stepOf, wheel,
+  wholeZoom, zoomOfSlider, zoomTo,
 } from '@uk/editor-view';
 import type {
-  Arranged, MenuTarget, Peaks, Playback, Point, Press, Reaction, Scene, Stage, Theme, Viewport, WheelTurn,
+  Arranged, BarPart, MenuTarget, Peaks, Playback, Point, Press, Reaction, Scene, Stage, Theme, Viewport, WheelTurn,
 } from '@uk/editor-view';
 import { doubtsOfSong } from '@uk/engine-client';
 import type { EditorData, LyricsMatch, TagsAndDraft } from '@uk/engine-client';
@@ -142,6 +146,8 @@ const CLOSE_WITHIN_MS = 2000;
 const ONE_PRESS_MS = 150;
 /** J and L, faster with every press. */
 const FASTEST_SHUTTLE = 8;
+/** One press of Ctrl and + or −. */
+const ZOOM_STEP = 1.4;
 /** Nobody taps faster. */
 const ONE_TAP_MS = 80;
 /** Loudness of the tones and the clicks beside the song's. */
@@ -151,7 +157,7 @@ const LONGEST_PITCH_MS = 2000;
 /** Commands that go on while the key is held; the others once for each press. */
 const REPEATS: ReadonlySet<KeyCommand['do']> = new Set([
   'move', 'step', 'shiftPitch', 'resize', 'moveBoundary', 'nudgeFlag', 'nudgeBreak', 'nudgeCleanup', 'selectNext', 'extendSelection',
-  'seek', 'goToPlace', 'undo', 'redo', 'nextMatch', 'goToLyric',
+  'seek', 'zoomIn', 'zoomOut', 'goToPlace', 'undo', 'redo', 'nextMatch', 'goToLyric',
 ]);
 
 const readKeys = (json: string | null): Set<string> => {
@@ -217,6 +223,12 @@ export class Session {
   readonly #soundLoaded: Promise<void>;
   #soundWritten: Promise<void> = Promise.resolve();
   #lastSpace = -Infinity;
+  /** While "/" plays what is around the selection: where it ends, and where the playhead goes back to. */
+  #around: { readonly endMs: number; readonly backMs: number } | null = null;
+  /** The strip with the whole song is being dragged: how the view was before. */
+  #stripDrag: { readonly part: Exclude<BarPart, 'outside'>; readonly x: number; readonly width: number; readonly before: Viewport } | null = null;
+  /** What was on the screen before the whole song, and where the playhead was then. */
+  #beforeWhole: { readonly zoom: number; readonly scrollX: number; readonly playheadMs: number } | null = null;
   /** Where J or L began to wind at this speed. */
   #shuttleFrom = { ms: 0, atMs: 0 };
   #saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -259,6 +271,8 @@ export class Session {
       const jumped = message.jump !== this.#clock.message?.jump;
       this.#clock = heard(this.#clock, message);
       if (jumped) this.#stageChanged();
+      // Also while nothing is drawn
+      else if (this.#around) this.frame();
     });
     const desk: Desk = {
       id, engine, host, state: () => this.state, set: changes => this.#set(changes), tell: (key, ...args) => this.tell(key, ...args),
@@ -401,7 +415,9 @@ export class Session {
     const { view, editor } = this.stage;
     if (width === view.width && height === view.height && sizes === view.sizes && !this.#startAt) return;
     const range = scrollRange(editor);
-    let next: Viewport = { ...view, width, height, sizes };
+    const resized: Viewport = { ...view, width, height, sizes };
+    const least = wholeZoom(resized, range);
+    let next = view.zoom < least || (!this.#startAt && isWhole(view, range)) ? { ...resized, zoom: least } : resized;
     if (this.#startAt) {
       const { middleBeat: middle } = this.#startAt;
       next = middle === null ? scrollTo(next, playheadBeat(this.stage, this.playback) * next.zoom - width * 0.1, range) : centerOn(next, middle, range);
@@ -428,10 +444,102 @@ export class Session {
     this.#storeView();
   }
 
-  /** The bottom bar was pressed or its handle dragged: 0 to 1. */
-  scrollToBar(place: number): void {
-    this.#setView(scrollToBar(this.stage.view, place, scrollRange(this.stage.editor)));
+  /** The zoom slider, 0 to 1. */
+  get zoomPlace(): number {
+    return sliderOf(this.stage.view, scrollRange(this.stage.editor));
   }
+
+  setZoomPlace(place: number): void {
+    this.#zoomAround(zoomOfSlider(this.stage.view, place, scrollRange(this.stage.editor)));
+  }
+
+  /** The playhead stays where it is on the screen, or the middle if it isn't there. */
+  #zoomAround(zoom: number): void {
+    const { view, editor } = this.stage;
+    const x = beatToX(view, playheadBeat(this.stage, this.playback));
+    this.#setView(zoomTo(view, zoom, scrollRange(editor), x >= 0 && x <= view.width ? x : undefined));
+    this.#storeView();
+  }
+
+  get seesWhole(): boolean {
+    return isWhole(this.stage.view, scrollRange(this.stage.editor));
+  }
+
+  /** The whole song on the screen; again: back to what was there, or to where the playhead was put meanwhile. */
+  zoomWhole(): void {
+    const { view, editor } = this.stage;
+    const range = scrollRange(editor);
+    const { playheadMs } = this.playback;
+    if (!this.seesWhole) {
+      this.#beforeWhole = { zoom: view.zoom, scrollX: view.scrollX, playheadMs };
+      this.#setView(showWhole(view, range));
+    } else if (this.#beforeWhole) {
+      const { zoom, scrollX, playheadMs: before } = this.#beforeWhole;
+      const back = scrollTo({ ...view, zoom: Math.max(zoom, wholeZoom(view, range)) }, scrollX, range);
+      this.#beforeWhole = null;
+      this.#setView(before === playheadMs ? back : showPlayhead(back, playheadBeat(this.stage, this.playback), range));
+    }
+    this.#storeView();
+  }
+
+  /** What "this line" and "close up" are about: the selected note, or the playhead, and the playhead while the song plays. */
+  #placeToSee(): number {
+    const note = this.state.playing ? null : primaryNote(this.stage.editor);
+    return note ? note.startBeat : playheadBeat(this.stage, this.playback);
+  }
+
+  zoomToLine(): void {
+    const { view, editor } = this.stage;
+    const line = lineAt(editor, this.#placeToSee());
+    if (line) this.#setView(showSpan(view, line, scrollRange(editor)));
+    this.#storeView();
+  }
+
+  zoomClose(): void {
+    const { view, editor } = this.stage;
+    const range = scrollRange(editor);
+    this.#setView(centerOn(zoomTo(view, ZOOM.close, range), this.#placeToSee(), range));
+    this.#storeView();
+  }
+
+  /** The strip with the whole song; `x` and `width` in its pixels. */
+  readonly strip = {
+    partAt: (x: number, width: number): BarPart => barPartAt(barWindow(this.stage.view, scrollRange(this.stage.editor), width), x),
+    /** Beside the window the view and the playhead go there, and the window can be dragged on. */
+    down: (x: number, width: number): void => {
+      this.closeMenu();
+      const { editor } = this.stage;
+      const range = scrollRange(editor);
+      let part = this.strip.partAt(x, width);
+      if (part === 'outside') {
+        this.seek(msAt(editor, barBeat(x / width, range)), { scroll: false });
+        this.#setView(scrollToBar(this.stage.view, x / width, range));
+        part = 'window';
+      }
+      this.#stripDrag = { part, x, width, before: this.stage.view };
+    },
+    move: (x: number): void => {
+      const drag = this.#stripDrag;
+      if (drag) this.#setView(dragBar(drag.before, drag.part, (x - drag.x) / drag.width, scrollRange(this.stage.editor)));
+    },
+    up: (): void => {
+      if (!this.#stripDrag) return;
+      this.#stripDrag = null;
+      this.#storeView();
+    },
+    /** As before the drag. */
+    cancel: (): void => {
+      if (this.#stripDrag) this.#setView(this.#stripDrag.before);
+      this.#stripDrag = null;
+    },
+    dragged: (): BarPart | null => this.#stripDrag?.part ?? null,
+    /** With the keys: the window by a tenth of what is seen, or by all of it. */
+    scroll: (screens: number): void => {
+      const { view, editor } = this.stage;
+      this.#setView(scrollBy(view, screens * view.width, scrollRange(editor)));
+      this.#storeView();
+    },
+  };
 
   toggleFollow(): void {
     this.#set({ follow: this.state.follow === 'page' ? 'steady' : 'page' });
@@ -456,7 +564,8 @@ export class Session {
       this.#set({ playing });
       if (!playing) this.#storeView();
     }
-    if (!(playing || this.state.shuttle) || this.stage.gesture) return;
+    if (this.#around && (!playing || playheadMs >= this.#around.endMs)) return this.#comeBack();
+    if (!(playing || this.state.shuttle) || this.stage.gesture || this.#stripDrag) return;
     const { view, editor } = this.stage;
     const followed = follow(view, playheadBeat(this.stage, this.playback), this.state.follow, scrollRange(editor), editor.loop);
     if (followed !== view) this.stage = { ...this.stage, view: followed };
@@ -576,7 +685,8 @@ export class Session {
 
   #sendLoop(): void {
     if (this.state.sound !== 'ready') return;
-    const loop = loopMs(this.stage.editor);
+    // "/" plays over the loop's end
+    const loop = this.#around ? null : loopMs(this.stage.editor);
     const wanted = loop && loop.endMs > loop.startMs ? loop : null;
     const key = wanted ? `${wanted.startMs} ${wanted.endMs}` : '';
     if (key === this.#sentLoop) return;
@@ -588,6 +698,7 @@ export class Session {
     const { editor } = this.stage;
     if (this.record.recording) return this.record.stop(true);
     if (this.state.shuttle) return this.#endShuttle();
+    this.#endAround();
     if (this.state.playing) {
       this.#clock = ask(this.#clock, this.#now(), { playing: false });
       this.#send(this.#audio.pause());
@@ -612,8 +723,36 @@ export class Session {
     if (!this.state.playing) this.togglePlayback();
   }
 
+  /** "/": what is selected with a second before and after it, then the playhead is back where it was. Again: once more. */
+  playAround(): void {
+    const { editor } = this.stage;
+    if (editor.pickMode === 'gap' || editor.pickMode === 'downbeat') return;
+    if (this.state.sound !== 'ready') return this.togglePlayback();
+    const backMs = this.#around?.backMs ?? this.playback.playheadMs;
+    const { startMs, endMs } = aroundSelection(editor, beatAt(editor, backMs));
+    this.seek(startMs);
+    if (!this.state.playing) this.togglePlayback();
+    this.#around = { endMs, backMs };
+    this.#sendLoop();
+  }
+
+  #endAround(): void {
+    if (!this.#around) return;
+    this.#around = null;
+    this.#sendLoop();
+  }
+
+  /** What "/" played is over. */
+  #comeBack(): void {
+    const { backMs } = this.#around!;
+    this.#endAround();
+    if (this.state.playing) this.togglePlayback();
+    this.seek(backMs);
+  }
+
   seek(ms: number, { scroll = true } = {}): void {
     this.#endShuttle();
+    this.#endAround();
     const { editor, view } = this.stage;
     const positionMs = insideSong(editor, ms);
     this.#clock = ask(this.#clock, this.#now(), { playing: this.playback.playing, positionMs });
@@ -667,6 +806,7 @@ export class Session {
   }
 
   #scrub(ms: number | null): void {
+    this.#endAround();
     const positionMs = ms ?? this.playback.playheadMs;
     this.#clock = ask(this.#clock, this.#now(), { playing: this.state.playing, positionMs, held: ms !== null });
     if (this.state.sound === 'ready') this.#send(this.#audio.scrub(ms));
@@ -747,6 +887,7 @@ export class Session {
     if (keys === 'Escape') {
       if (this.state.shuttle) return this.#endShuttle(), true;
       if (this.stage.gesture) return this.pointer.cancel(), true;
+      if (this.#stripDrag) return this.strip.cancel(), true;
       if (menu) return this.closeMenu(), true;
       if (find) return this.closeFind(), true;
       if (this.state.regenerate) return this.regenerate.close(), true;
@@ -816,6 +957,10 @@ export class Session {
         const beat = playheadBeat(this.stage, this.playback);
         return this.seek(msAt(editor, command.beats > 0 ? Math.floor(beat + 0.001) + command.beats : Math.ceil(beat - 0.001) + command.beats));
       }
+      case 'playAround': return this.playAround();
+      case 'zoomWhole': return this.zoomWhole();
+      case 'zoomIn': return this.#zoomAround(this.stage.view.zoom * ZOOM_STEP);
+      case 'zoomOut': return this.#zoomAround(this.stage.view.zoom / ZOOM_STEP);
       case 'shuttle': return this.shuttle(command.direction);
       case 'toggleMic': return void this.voices.toggleSinging();
       case 'toggleMicTrail': return this.voices.toggleSung();

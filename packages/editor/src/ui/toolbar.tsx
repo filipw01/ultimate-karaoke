@@ -1,7 +1,7 @@
 import { chartProblems, isDuetChart } from '@uk/chart';
 import type { EditorToolId, Singer } from '@uk/chart';
 import { namesOf, openDoubts, setActiveSinger } from '@uk/editor-model';
-import { WAVEFORM, ZOOM_SLIDER, formatTime } from '@uk/editor-view';
+import { WAVEFORM, formatTime } from '@uk/editor-view';
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js';
 import { SOURCES, SPEEDS } from '../audio.ts';
 import { PROBLEMS, nameOf } from '../notices.ts';
@@ -16,6 +16,7 @@ import type { IconName } from './icon.tsx';
 import { EditTools } from './tools.tsx';
 import { Timing } from './timing.tsx';
 import { VoiceTools } from './voices.tsx';
+import { Zoom } from './zoom.tsx';
 
 /** The song header and one row per tool group. */
 export function Toolbar() {
@@ -210,7 +211,7 @@ function ToolRow() {
         </div>
       </Show>
       <Sound />
-      <Slider name={t('editor.zoom')} icon="zoom" {...ZOOM_SLIDER} value={state().zoom} onInput={value => session.zoomTo(value)} />
+      <Zoom />
       <Slider
         name={t('editor.waveform')} icon="waveform" min={WAVEFORM.min - WAVEFORM.step} max={WAVEFORM.max} step={WAVEFORM.step}
         value={state().waveform || WAVEFORM.min - WAVEFORM.step} onInput={value => session.setWaveform(value < WAVEFORM.min ? 0 : value)}

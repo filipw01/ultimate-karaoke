@@ -30,6 +30,9 @@ const drag = ({ session }: Opened, from: { beat: number; pitch: number }, to: { 
 };
 const seconds = ({ session }: Opened) => Math.round(session.playback.playheadMs / 100) / 10;
 
+/** Until the sound of `FakeAudio` begins after a start. */
+const STARTS_MS = 100;
+
 type Check = (o: Opened) => unknown;
 const song = (check: Check) => async (): Promise<void> => void await check(await open());
 const duet = (check: Check) => async (): Promise<void> => void await check(await open(DUET));
@@ -312,6 +315,57 @@ const DOCUMENT: Record<string, () => Promise<void>> = {
   }),
 };
 
+/** What the document doesn't have yet. */
+const NEW: Record<string, () => Promise<void>> = {
+  'I': song(o => {
+    o.session.seek(3000);
+    o.key('I');
+    assert.deepEqual([o.session.state.editor.range, o.session.state.editor.loop], [{ inBeat: 40, outBeat: null }, null]);
+  }),
+  'O': song(o => {
+    o.session.seek(3000);
+    o.key('I');
+    o.session.seek(4000);
+    o.key('O');
+    assert.deepEqual(o.session.state.editor.range, { inBeat: 40, outBeat: 60 });
+    o.key('R');
+    assert.equal(o.audio.calls.at(-1), 'loop 3000-4000');
+    o.key('Mod+/');
+    assert.deepEqual([o.audio.calls.at(-1), o.session.state.editor.range], ['loop off', { inBeat: 40, outBeat: 60 }]);
+  }),
+  'Alt+X': song(o => {
+    o.key('I');
+    o.key('R');
+    o.key('Alt+X');
+    assert.deepEqual([o.session.state.editor.range, o.session.state.editor.loop, o.audio.calls.at(-1)], [null, null, 'loop off']);
+  }),
+  '/': note(async o => {
+    o.session.seek(20_000);
+    o.key('/');
+    await o.pass(STARTS_MS + 200);
+    assert.deepEqual([o.session.state.playing, seconds(o)], [true, 0.8], '"world" is at 1.6');
+    await o.pass(2300);
+    assert.deepEqual([o.session.state.playing, seconds(o)], [false, 20]);
+  }),
+  'Shift+Z': song(o => {
+    const { view } = o.session.stage;
+    o.key('Shift+Z');
+    assert.equal(o.session.seesWhole, true);
+    o.key('Shift+Z');
+    assert.deepEqual(o.session.stage.view, view);
+  }),
+  'Mod+= and Mod+-': song(o => {
+    o.key('Mod+=');
+    assert.equal(Math.round(o.session.stage.view.zoom), 28);
+    o.key('Mod+-');
+    assert.equal(Math.round(o.session.stage.view.zoom), 20);
+  }),
+};
+
+describe('the range, what is around the selection, and zoom', () => {
+  for (const [name, check] of Object.entries(NEW)) test(name, check);
+});
+
 describe('the document', () => {
   const text = readFileSync(new URL('../../../creator/docs/features/shortcuts.md', import.meta.url), 'utf8');
   const rows = text.split(/^## /m).slice(1).flatMap(section => {
@@ -463,7 +517,7 @@ describe('the help window', () => {
   test('has every key of the editor, and no other', () => {
     const known = KEY_MAP.filter(b => (b.place ?? 'editor') === 'editor').flatMap(b => b.keys);
     // With another modifier they do the same, or what the same key does to a note
-    const second = new Set(['Shift+D', 'Shift+E', 'Shift+P', 'Mod+ArrowUp', 'Mod+ArrowDown', 'Mod+Shift+ArrowUp', 'Mod+Shift+ArrowDown']);
+    const second = new Set(['Mod++', 'Mod+Shift++', 'Shift+D', 'Shift+E', 'Shift+P', 'Mod+ArrowUp', 'Mod+ArrowDown', 'Mod+Shift+ArrowUp', 'Mod+Shift+ArrowDown']);
     assert.deepEqual([...new Set(known)].filter(keys => !second.has(keys) && !listed.includes(keys)), []);
     assert.deepEqual(listed.filter(keys => !known.includes(keys)), []);
   });
