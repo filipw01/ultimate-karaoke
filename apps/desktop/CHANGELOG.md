@@ -32,3 +32,5 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - Note editor: the playhead has a handle and shows its time while you drag it. Drag the window on the whole-song strip to move, and its edges to zoom. New buttons show the whole song (Shift+Z, again to go back), one line or a close-up.
 - Note editor: I and O mark a range to loop, and / plays just around the selection.
 - The editor's preview plays the song's own video, silently and in step with the playhead. Under it are the song's lines: the one being sung is marked, and a click takes you there.
+- The note editor has one row of controls instead of five, so the notes get two thirds of the window. What belongs to a track is beside it, the song's settings are in the inspector, and rare tools are in the ⋯ menu.
+- Vocals and music are separate tracks in the note editor, each with mute and solo. The music can be heard alone.
