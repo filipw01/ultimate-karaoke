@@ -35,7 +35,7 @@ describe('notes', () => {
 
   test('each type in its colours, with its sign above', () => {
     const canvas = drawn(song);
-    assert.deepEqual(bodies(canvas).map(p => p.args[4]), [6, 6, 1, 1, 6]);
+    assert.deepEqual(bodies(canvas).map(p => p.args[4]), [3, 3, 0, 0, 3]);
     const { golden, rap, goldenRap, freestyle } = theme.notes;
     assert.deepEqual(bodies(canvas).map(p => p.color), [theme.singers[1], golden.fill, rap.fill, goldenRap.fill, freestyle.fill]);
     const borders = canvas.painted.filter(p => p.call === 'stroke' && p.args.length === 5).map(p => p.color);
