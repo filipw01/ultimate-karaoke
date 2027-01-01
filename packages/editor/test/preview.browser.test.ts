@@ -23,7 +23,8 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
   const open = async (withPreview = true) => {
     await page.js(`test.show(${withPreview})`);
     await wait(200);
-    await page.click(named('Song files'));
+    await page.click('.uke-top ' + named('More'));
+    await page.click('.uke-menu ' + named('Song files'));
     await wait(100);
     if (!(await count('input[placeholder^="Empty"]'))) await page.click('.uke-dialog .toggle');
     await page.click('.uke-dialog form button');
@@ -133,7 +134,8 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
     await page.key(' ');
     await wait(200);
     assert.equal(await count('.uke-toolbar ' + named('Pause')), 1);
-    await page.click(named('Song files'));
+    await page.click('.uke-top ' + named('More'));
+    await page.click('.uke-menu ' + named('Song files'));
     await wait(100);
     await page.click('.uke-dialog form button');
     await page.click(VIDEO + named('Preview'));

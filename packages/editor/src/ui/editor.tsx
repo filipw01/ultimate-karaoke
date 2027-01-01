@@ -16,7 +16,7 @@ import { Toast } from './toast.tsx';
 import { Inspector } from './inspector.tsx';
 import { Preview } from './preview.tsx';
 import { UsdbOffer } from './song.tsx';
-import { Toolbar } from './toolbar.tsx';
+import { SongRow, Transport } from './toolbar.tsx';
 import { Windows } from './windows.tsx';
 
 export interface EditorProps {
@@ -155,16 +155,8 @@ function Open(props: EditorProps & { open: Session }) {
   });
   return (
     <Context value={context}>
-      {/* A tool pressed with the pointer gives the keyboard back, so Space plays and doesn't press it again */}
-      <div
-        class="uke-top"
-        inert={state().record?.phase === 'recording'}
-        onClick={event => event.detail > 0 && event.target instanceof Element && event.target.closest('button') && !session.state.window
-          && !session.state.find && focusCanvas()}
-        onPointerUp={event => event.target instanceof HTMLInputElement && event.target.type === 'range' && focusCanvas()}
-      >
-        <Toolbar />
-      </div>
+      <SongRow />
+      <Transport />
       <Roll canvas={element => (canvas = element)} onFrame={() => frames.forEach(run => run())} />
       {/* What USDB has asks for an answer, also where the inspector is closed */}
       <Show when={state().panels.preview || state().panels.inspector || state().offered.length > 0}>

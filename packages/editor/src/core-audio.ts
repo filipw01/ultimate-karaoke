@@ -7,7 +7,7 @@
  */
 import type { Peaks, PitchTrack } from '@uk/editor-view';
 import type {
-  Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source,
+  Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, MixSource, PlaybackMessage, SongRange, Source,
 } from './audio.ts';
 
 export interface Core {
@@ -75,7 +75,7 @@ export function coreAudio({ invoke, channel }: Core, now: () => number = () => p
     return answer;
   };
   const send = (command: Command): Promise<void> => inOrder(() => invoke<void>('editor_send', { command }));
-  const numbers = async (command: string, source: Source): Promise<Float32Array> => new Float32Array(await invoke<ArrayBuffer>(command, { source }));
+  const numbers = async (command: string, source: MixSource): Promise<Float32Array> => new Float32Array(await invoke<ArrayBuffer>(command, { source }));
   const pitches = async (command: string, source: Source): Promise<PitchTrack> => {
     const row = await numbers(command, source);
     const count = (row.length - 1) / 2;

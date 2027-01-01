@@ -4,9 +4,14 @@ import { formatTime, pitchName } from '@uk/editor-view';
 import { NOTE_TYPES } from '../menus.ts';
 import { PROBLEMS, doubtText, nameOf } from '../notices.ts';
 import { say } from '../texts.ts';
+import type { InspectorTab } from '../panels.ts';
+import type { TextKey } from '../texts.ts';
 import { useEditor } from './context.ts';
+import { SongSettings } from './timing.tsx';
 
-/** Read the note without opening its menu. Editing remains in the roll and its menus. */
+const TABS: readonly (readonly [InspectorTab, TextKey])[] = [['note', 'editor.tab_note'], ['song', 'editor.tab_song'], ['check', 'editor.tab_check']];
+
+/** The selected note, the song's settings, and what should be looked at. Notes are edited in the roll and its menus. */
 export function Inspector() {
   const { session, state, t, focusCanvas } = useEditor();
   const editor = createMemo(() => state().editor);
@@ -17,9 +22,23 @@ export function Inspector() {
     equals: (a, b) => a.chart === b.chart && a.doubts === b.doubts && a.song === b.song,
   });
   const issues = createMemo(() => problemsOf(source()));
+  const isAtDoubt = () => {
+    const last = editor().lastProblem;
+    return !!last && 'doubt' in last && editor().doubts.includes(last.doubt);
+  };
+  const tab = () => state().inspectorTab;
   return (
     <aside class="uke-inspector" inert={state().record?.phase === 'recording'}
-      onClick={e => e.detail > 0 && e.target instanceof Element && e.target.closest('button') && focusCanvas()}>
+      onClick={e => e.detail > 0 && e.target instanceof Element && e.target.closest('button') && !state().window && focusCanvas()}>
+      <div class="uke-tabs" role="tablist">
+        <For each={TABS}>
+          {([name, text]) => (
+            <button type="button" role="tab" aria-selected={tab() === name ? 'true' : 'false'} onClick={() => session.openInspector(name)}>{t(text)}</button>
+          )}
+        </For>
+      </div>
+      <Show when={tab() === 'song'}><SongSettings /></Show>
+      <Show when={tab() === 'note'}>
       <section>
         <h3>{t('editor.legend_selected')}</h3>
         <Show when={note()} fallback={<span class="muted">{selectedBreak(editor()) ? t('editor.break_at', selectedBreak(editor())!.startBeat) : t('editor.help_select_one')}</span>}>
@@ -43,6 +62,8 @@ export function Inspector() {
           <button type="button" onClick={() => session.regenerate.open({ ...range(), of: 'loop' })}>{t('editor.regenerate_loop')}</button>
         </section>}
       </Show>
+      </Show>
+      <Show when={tab() === 'check'}>
       <section class="uke-issues">
         <h3>{t('editor.doubts_n', issues().length)}</h3>
         <div>
@@ -56,7 +77,12 @@ export function Inspector() {
         <Show when={issues().length}>
           <button type="button" onClick={() => session.nextProblem()}>{t('editor.next_problem')}</button>
         </Show>
+        <Show when={editor().doubts.length}>
+          <button type="button" aria-label={t('editor.doubt_fine')} disabled={!isAtDoubt()} onClick={() => session.dismissDoubt()}>{t('editor.doubt_fine')}</button>
+          <button type="button" aria-label={t('editor.doubts_fine')} onClick={() => session.dismissDoubt({ all: true })}>{t('editor.doubts_fine')}</button>
+        </Show>
       </section>
+      </Show>
     </aside>
   );
 }

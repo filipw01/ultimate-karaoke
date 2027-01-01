@@ -281,7 +281,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await wait(200);
       assert.deepEqual(await shownPanels(), [true, false]);
       const [[, rollTop, rollRight], [left, top, right, bottom]] = [await box(".uke-roll"), await box(".uke-preview")] as [number[], number[]];
-      assert.ok(left! >= rollRight! && Math.abs(top! - rollTop!) < 2, "beside the notes, not above them");
+      assert.ok(left! >= rollRight! && top! < rollTop! && bottom! > rollTop!, "beside the notes and the row of controls, not above them");
       assert.ok(Math.abs((right! - left!) / (bottom! - top!) - 16 / 9) < 0.03);
       const colors = () => page.js<number>(`(() => { const c = document.querySelector(".uke-preview canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; const all = new Set(); for (let i = 0; i < d.length; i += 4) all.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return all.size; })()`);
       assert.ok((await colors()) > 100, "the game is drawn");

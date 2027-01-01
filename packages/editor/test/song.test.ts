@@ -78,7 +78,7 @@ describe('the edited vocals fit the silenced parts', () => {
       engine.sources = { has_edited_vocal: false, has_original_demucs: true, cleaned_audio_available: true };
       song({ engine } as Opened).cleanup = ranges([1000, 2000, true], [3000, 4000]);
     });
-    assert.deepEqual(o.audio.addresses, { vocals: 'fake://song/demucs', edited: 'fake://song/cleaned', original: 'fake://song/original' });
+    assert.deepEqual(o.audio.addresses, { vocals: 'fake://song/demucs', edited: 'fake://song/cleaned', original: 'fake://song/original', instrumental: 'fake://song/instrumental' });
     o.session.change(e => deleteCleanup(e, e.chart.cleanup[0]!.id));
     await o.session.save();
     assert.deepEqual(calls(o), ['vocals restore 1000-2000', 'vocal create', 'vocal mute 3000-4000', 'save']);

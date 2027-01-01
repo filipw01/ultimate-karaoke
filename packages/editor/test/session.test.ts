@@ -30,8 +30,8 @@ describe('opening', () => {
     assert.equal(session.playback.playheadMs, 1000);
     assert.equal(Math.round(-view.scrollX), 100);
     assert.deepEqual([session.state.source, session.state.volume, session.state.saving], ['vocals', 0.8, 'saved']);
-    assert.deepEqual(audio.addresses, { vocals: 'fake://song/vocals', original: 'fake://song/original' });
-    assert.deepEqual(audio.calls, ['open', 'mix vocals 0.8', 'seek 1000', 'peaks vocals']);
+    assert.deepEqual(audio.addresses, { vocals: 'fake://song/vocals', original: 'fake://song/original', instrumental: 'fake://song/instrumental' });
+    assert.deepEqual(audio.calls, ['open', 'mix vocals 0.8', 'seek 1000', 'peaks vocals', 'peaks instrumental']);
     assert.ok(session.peaks);
   });
 
@@ -149,6 +149,59 @@ describe('playing', () => {
     assert.deepEqual(o.audio.plan, { tones: [], clicks: [] });
     o.key('ArrowUp');
     assert.equal(plans(), 3);
+  });
+
+  test('the buttons beside Play go from note to note', async () => {
+    const { session } = await open();
+    const at = (go: 1 | -1) => (session.seekNote(go), Math.round(session.playback.playheadMs));
+    assert.deepEqual([at(1), at(1), at(-1), at(-1), at(-1)], [1200, 1600, 1200, 1000, 1000]);
+  });
+
+  test('mute and solo of the vocals and the music say what the sound host plays', async () => {
+    const o = await open();
+    const { session } = o;
+    const mix = () => `${o.audio.mix?.source} ${o.audio.mix?.song}`;
+    const heard = () => [session.isTrackHeard('vocals'), session.isTrackHeard('music')];
+    await settle();
+    assert.equal(session.state.hasMusic, true);
+    assert.deepEqual([mix(), heard()], ['vocals 0.8', [true, false]], 'as it opens: the vocals alone');
+    session.switchTrack('vocals', 'solo');
+    assert.deepEqual([mix(), heard(), session.state.source], ['original 0.8', [true, true], 'original']);
+    session.switchTrack('vocals', 'muted');
+    assert.deepEqual([mix(), heard()], ['instrumental 0.8', [false, true]]);
+    session.switchTrack('music', 'muted');
+    assert.deepEqual([mix(), heard()], ['original 0', [false, false]], 'nothing is heard');
+    session.switchTrack('vocals', 'muted');
+    assert.deepEqual([mix(), heard()], ['vocals 0.8', [true, false]]);
+    session.toggleMuted();
+    assert.deepEqual([mix(), heard()], ['vocals 0', [false, false]], 'everything is muted');
+  });
+
+  test('a song whose music is not there alone: the vocals alone or the whole song', async () => {
+    const o = await open(undefined, ({ audio }) => audio.missing.push('instrumental'));
+    await settle();
+    assert.equal(o.session.state.hasMusic, false);
+    o.session.switchTrack('vocals', 'solo');
+    assert.equal(o.audio.mix?.source, 'original');
+    o.session.switchTrack('music', 'solo');
+    assert.deepEqual([o.audio.mix?.source, o.toast(), o.session.state.tracks.music.solo], ['original', t('editor.no_source'), false]);
+  });
+
+  test('a folded track gives its room to the notes, and is folded in the next song', async () => {
+    const o = await open();
+    await settle();
+    const below = () => o.session.stage.view.below;
+    assert.equal(below(), 44);
+    o.session.foldTrack('music');
+    assert.equal(below(), 20);
+    o.session.foldTrack('vocals');
+    assert.deepEqual([o.session.state.waveform, below()], [0, 40]);
+    o.session.foldTrack('vocals');
+    assert.deepEqual([o.session.state.waveform, below()], [60, 20]);
+    await o.session.close();
+    const again = await open(undefined, ({ settings }) => o.settings.values.forEach((value, key) => settings.values.set(key, value)));
+    await settle();
+    assert.equal(again.session.state.musicShown, false);
   });
 
   test('without sound a note is silent and nothing is complained about', async () => {

@@ -25,7 +25,9 @@ import left from '@material-symbols/svg-400/outlined/chevron_left.svg?raw';
 import loop from '@material-symbols/svg-400/outlined/repeat.svg?raw';
 import metronome from '@material-symbols/svg-400/outlined/timer.svg?raw';
 import mic from '@material-symbols/svg-400/outlined/mic.svg?raw';
+import more from '@material-symbols/svg-400/outlined/more_horiz.svg?raw';
 import muted from '@material-symbols/svg-400/outlined/volume_off.svg?raw';
+import next from '@material-symbols/svg-400/outlined/skip_next.svg?raw';
 import notes from '@material-symbols/svg-400/outlined/sticky_note_2.svg?raw';
 import pause from '@material-symbols/svg-400/outlined/pause.svg?raw';
 import pitch from '@material-symbols/svg-400/outlined/show_chart.svg?raw';
@@ -60,7 +62,7 @@ const snap = '<path d="M480-120q-117 0-198.500-81.500T200-400v-440h200v440q0 33 
 
 /** Google's Material Symbols, only the ones in use. */
 const ICONS = {
-  again, align, back, backup, blade, clear, close, done, doneNext, down, downbeat, download, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, inspector, keyboard, left, loop, metronome, mic, muted, notes,
+  again, align, back, backup, blade, clear, close, done, doneNext, down, downbeat, download, draft, duet, error, export: exportFile, files, follow, gap, goTo, hidden, inspector, keyboard, left, loop, metronome, mic, more, muted, next, notes,
   pause, pitch, play, redo, remove, right, saved, search,
   select, shown, snap, spaces, start, sync, tags, tap, text, tones, tune, tv, undo, up, vocal, volume, waiting, warning, waveform, zoom,
 };

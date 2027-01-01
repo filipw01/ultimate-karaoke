@@ -14,6 +14,8 @@ import type { Peaks, PitchTrack } from '@uk/editor-view';
 
 /** What is heard: the song's vocals, the vocals with the cleanup ranges muted or sung again, or the full mix. */
 export type Source = 'vocals' | 'edited' | 'original';
+/** What can be played: also the music without the voice. The engine listens only to the others. */
+export type MixSource = Source | 'instrumental';
 
 /**
  * Where the song is. About 20 of them a second while it plays, and one at once after every jump: play, pause, a seek,
@@ -60,7 +62,7 @@ export interface Click {
 /** Loudness, 0 to 1 each: what the samples are multiplied by; for tones and clicks how far they swing. */
 export interface Mix {
   /** Changes without a gap while it plays. One that isn't loaded yet may take a moment; until then the one before is heard. */
-  readonly source: Source;
+  readonly source: MixSource;
   /** 0 when the song is muted: tones and clicks stay. */
   readonly song: number;
   readonly tones: number;
@@ -97,15 +99,15 @@ export interface EditorAudio {
   tone(pitch: number | null, lengthMs?: number): Promise<void>;
 
   /** The waveform of a source. One that isn't in memory is loaded first, which may take a second. */
-  peaks(source: Source): Promise<Peaks>;
+  peaks(source: MixSource): Promise<Peaks>;
   /** The engine wrote this source anew (the edited vocals), or it is gone. Position, loop, speed, mix and plan stay; a short gap is
    * fine. Wait for it before this source is chosen or its waveform asked for. */
-  reload(source: Source, address: string | null): Promise<void>;
+  reload(source: MixSource, address: string | null): Promise<void>;
 }
 
 export const SOURCES: readonly Source[] = ['vocals', 'edited', 'original'];
 
-export type Addresses = { readonly [S in Source]?: string };
+export type Addresses = { readonly [S in MixSource]?: string };
 
 export const SPEEDS: readonly number[] = [0.25, 0.5, 0.75, 1];
 

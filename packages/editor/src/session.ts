@@ -4,7 +4,7 @@
  * `stage` changes with every movement of the pointer and is for the canvas; `state` is for everything else and changes only
  * when a command is done.
  */
-import { parseHiddenTools, toggledTools } from '@uk/chart';
+import { isNote, parseHiddenTools, toggledTools } from '@uk/chart';
 import type { EditorToolId } from '@uk/chart';
 import {
   applyChartText, aroundSelection, beatAt, bpmConcern, change, clearSelection, dismissDoubts, doubtKey, endTyping,
@@ -15,7 +15,7 @@ import {
 } from '@uk/editor-model';
 import type { EditTool, EditorState, KeyCommand, KeyPlace, KeyPress, PickMode, Song, WhoseNotes } from '@uk/editor-model';
 import {
-  ZOOM, arrange, arrangedFor, barBeat, barPartAt, barWindow, beatToX, cancelGesture, centerOn, changeEditor,
+  WAVEFORM, ZOOM, arrange, arrangedFor, barBeat, barPartAt, barWindow, beatToX, cancelGesture, centerOn, changeEditor,
   createStage, createViewport, doubleClick, dragBar, follow, insideSong, isWhole, keyContext, lyricAt, middleBeat,
   openMenu, pitchToY, playheadBeat, pointerDown, pointerLeave, pointerMove, pointerUp, scrollBy, scrollTo,
   scrollToBar, settle, showBeat, showPlayhead, showSelection, showSpan, showWhole, sliderOf, stepOf, wheel,
@@ -26,7 +26,7 @@ import type {
 } from '@uk/editor-view';
 import { doubtsOfSong } from '@uk/engine-client';
 import type { EditorData, LyricsMatch, TagsAndDraft } from '@uk/engine-client';
-import type { Addresses, EditorSound, Source } from './audio.ts';
+import type { Addresses, EditorSound, MixSource, Source } from './audio.ts';
 import { STOPPED, ask, exactMs, giveUp, heard, isMoving, momentAt, settled } from './clock.ts';
 import type { Clock } from './clock.ts';
 import { errorText } from './desk.ts';
@@ -44,13 +44,15 @@ import type { Menu, MenuAction } from './menus.ts';
 import { MicrophoneUse } from './microphone.ts';
 import { noticeText } from './notices.ts';
 import { readPanels } from './panels.ts';
-import type { Panels } from './panels.ts';
+import type { InspectorTab, Panels } from './panels.ts';
 import { SILENT, makePlan } from './plan.ts';
 import { RecordTool } from './record.ts';
 import type { RecordState } from './record.ts';
 import { SongTool, readBackupRule } from './song.ts';
 import type { SongParts } from './song.ts';
 import type { Message, TextKey } from './texts.ts';
+import { belowVocals, isHeard, musicHeight, musicSource, playedFor, tracksFor } from './tracks.ts';
+import type { TrackName, TrackSwitches, Tracks, VocalSource } from './tracks.ts';
 import { EditedVocals } from './vocals.ts';
 import { chooseSource, readView } from './view-settings.ts';
 import type { ViewSettings } from './view-settings.ts';
@@ -101,9 +103,17 @@ export interface SessionState extends Sound, SongParts, VoicesState {
   /** Times the song's speed, below 0 backwards, while J or L winds it; else 0. Nothing is edited meanwhile. */
   readonly shuttle: number;
   readonly panels: Panels;
+  readonly inspectorTab: InspectorTab;
   readonly sound: 'loading' | 'ready' | 'failed';
   readonly has: ReadonlySet<Source>;
+  /** What is heard of the song, or was before its tracks were silenced or only the music played. */
   readonly source: Source;
+  /** The engine's music without the voice is there. Known once the sound is loaded. */
+  readonly hasMusic: boolean;
+  readonly tracks: Tracks;
+  /** What the vocals' track shows and plays. */
+  readonly vocalSource: VocalSource;
+  /** Everything, whatever the tracks say. */
   readonly muted: boolean;
   readonly hidden: ReadonlySet<EditorToolId>;
   readonly window: WindowName | null;
@@ -190,8 +200,9 @@ export class Session {
   stage: Stage;
   state: SessionState;
   playback: Playback;
-  /** The waveform of the source that is heard; null while it isn't there. */
+  /** The waveform of the vocals, or of the song where they aren't separate; null while it isn't there. */
   peaks: Peaks | null = null;
+  musicPeaks: Peaks | null = null;
   readonly regenerate: RegenerateTool;
   readonly vibrato: VibratoTool;
   readonly microphone: MicrophoneUse;
@@ -219,7 +230,10 @@ export class Session {
   #sentPlan: readonly unknown[] = [];
   #planIsSilent = true;
   #sentLoop = '';
-  #allPeaks = new Map<Source, Promise<Peaks>>();
+  #sentMix: { readonly source: MixSource; readonly song: number } | null = null;
+  #allPeaks = new Map<MixSource, Promise<Peaks>>();
+  /** The waveform's height before its track was folded. */
+  #openWaveform: number = WAVEFORM.start;
   readonly #soundLoaded: Promise<void>;
   #soundWritten: Promise<void> = Promise.resolve();
   #lastSpace = -Infinity;
@@ -258,15 +272,19 @@ export class Session {
     const playheadMs = insideSong(editor, view.playheadMs ?? editor.chart.gapMs);
     this.playback = { playheadMs, playing: false, metronome: view.metronome };
     this.#clock = ask(STOPPED, Infinity, { playing: false, positionMs: playheadMs });
-    const { zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome } = view;
+    const { zoom, waveform, musicShown, follow: followMode, volume, speed, tones, onlyActiveTones, metronome } = view;
+    const source = chooseSource(view.source, has);
     this.state = {
-      editor, playing: false, shuttle: 0, panels, sound: 'loading', has, source: chooseSource(view.source, has), muted: false, hidden,
+      editor, playing: false, shuttle: 0, panels, inspectorTab: 'note', sound: 'loading', has, source, muted: false, hidden,
+      hasMusic: false, tracks: tracksFor(source), vocalSource: source === 'edited' || (source === 'original' && has.has('edited')) ? 'edited' : 'vocals', musicShown,
       zoom, waveform, follow: followMode, volume, speed, tones, onlyActiveTones, metronome,
       window: null, taps: [], lowBpm: null, downbeatPanel: false, regenerate: null, vibrato: null, record: null, menu: null, find: null,
       writing: null, tool: 'select', snapping,
       whose: { active: true, other: false, linked: false }, saving: 'saved', toast: null, lyrics: null,
       backups: null, backupRule, files: null, knownTags: [], offered: [], chosen: null, busy: false, ...FIRST_VOICES, ...voices,
     };
+    if (waveform) this.#openWaveform = waveform;
+    this.stage = { ...this.stage, view: { ...this.stage.view, below: belowVocals(this.state, this.state) } };
     this.#endMessages = audio.onMessage(message => {
       const jumped = message.jump !== this.#clock.message?.jump;
       this.#clock = heard(this.#clock, message);
@@ -439,9 +457,26 @@ export class Session {
 
   /** 0: hidden. */
   setWaveform(waveform: number): void {
+    if (waveform) this.#openWaveform = waveform;
     this.#set({ waveform });
-    this.#setView({ ...this.stage.view, waveform });
+    this.#layOut();
     this.#storeView();
+  }
+
+  /** Folds a track of the sound, or opens it again as high as it was. */
+  foldTrack(name: TrackName): void {
+    if (name === 'vocals') return this.setWaveform(this.state.waveform ? 0 : this.#openWaveform);
+    this.#set({ musicShown: !this.state.musicShown });
+    this.#layOut();
+    this.#storeView();
+  }
+
+  /** The heights of the tracks under the notes. */
+  #layOut(): void {
+    const { waveform } = this.state;
+    const { view } = this.stage;
+    const below = belowVocals(this.state, this.state);
+    if (waveform !== view.waveform || below !== view.below) this.#setView({ ...view, waveform, below });
   }
 
   /** The zoom slider, 0 to 1. */
@@ -553,6 +588,11 @@ export class Session {
     this.#settings.write(settingKeys.panels, JSON.stringify(panels)).catch(() => {});
   }
 
+  openInspector(tab: InspectorTab): void {
+    this.#set({ inspectorTab: tab });
+    if (!this.state.panels.inspector) this.togglePanel('inspector');
+  }
+
   /** Before each drawing: where the playhead is now, and the view along with it. */
   frame(): void {
     const now = this.#now();
@@ -581,7 +621,8 @@ export class Session {
     if (!arrangedFor(this.#arranged, editor)) this.#arranged = arrange(editor);
     const matches = this.matches();
     return {
-      ...this.stage, ...this.playback, theme, arranged: this.#arranged, peaks: this.peaks, edited: this.state.source === 'edited',
+      ...this.stage, ...this.playback, theme, arranged: this.#arranged, peaks: this.peaks, edited: this.state.has.has('vocals') && this.state.vocalSource === 'edited',
+      music: musicSource(this.state) && { height: musicHeight(this.state.musicShown), peaks: this.state.musicShown ? this.musicPeaks : null },
       ...this.voices.scene(), recording: this.state.record && { id: this.state.record.id, running: this.record.recording },
       found: matches.length ? { ids: new Set(matches), current: matches[this.state.find!.index] ?? null } : null,
     };
@@ -611,10 +652,16 @@ export class Session {
     return type ? this.#engine.getAudioUrl(this.#id, type) : null;
   }
 
+  #musicAddress(has: ReadonlySet<Source> = this.state.has): { instrumental?: string } {
+    return has.has('vocals') ? { instrumental: this.#engine.getAudioUrl(this.#id, 'instrumental') } : {};
+  }
+
   async #loadSound(): Promise<void> {
     if (!this.state.has.size) return this.#set({ sound: 'failed' });
     try {
-      const { durationMs } = await this.#audio.open({ sessionId: this.#id, addresses: Object.fromEntries([...this.state.has].map(source => [source, this.#address(source)!])) as Addresses });
+      const addresses = Object.fromEntries([...this.state.has].map(source => [source, this.#address(source)!])) as Addresses;
+      // The engine doesn't say whether it has the music alone: one that can't be read does no harm
+      const { durationMs } = await this.#audio.open({ sessionId: this.#id, addresses: { ...addresses, ...this.#musicAddress() } });
       if (this.#closed) return;
       if (!this.stage.editor.songDurationSec) this.#late(editor => setSongDuration(editor, durationMs / 1000));
       this.#set({ sound: 'ready' });
@@ -625,6 +672,7 @@ export class Session {
       this.seek(this.playback.playheadMs, { scroll: false });
       await this.#showPeaks();
       if (!this.#closed) this.voices.sourcesChanged();
+      await this.#showMusic();
     } catch (error) {
       if (this.#closed) return;
       this.#set({ sound: 'failed' });
@@ -633,39 +681,72 @@ export class Session {
   }
 
   /** The engine wrote these sources anew, or they are gone. */
-  async #reloadSound(...sources: Source[]): Promise<void> {
+  async #reloadSound(...sources: MixSource[]): Promise<void> {
     await this.#soundLoaded;
     const has = new Set(this.#vocals.sources().keys());
     if (this.#closed) return;
     if (this.state.sound === 'ready') {
       for (const source of sources) {
         this.#allPeaks.delete(source);
-        await this.#audio.reload(source, this.#address(source)).catch(error => this.tell('editor.sound_failed', errorText(error)));
+        await this.#audio.reload(source, source === 'instrumental' ? this.#musicAddress(has).instrumental ?? null : this.#address(source))
+          .catch(error => void (source !== 'instrumental' && this.tell('editor.sound_failed', errorText(error))));
       }
     }
     if (this.#closed) return;
-    const { source } = this.state;
-    this.#set({ has, source: has.has(source) ? source : chooseSource(null, has) });
-    if (this.state.source !== source) this.#sendMix();
-    if (this.state.source !== source || sources.includes(source)) await this.#showPeaks();
-    if (!this.#closed) this.voices.sourcesChanged(...sources);
+    const { source: before, vocalSource: shown } = this.state;
+    const source = has.has(before) ? before : chooseSource(null, has);
+    const vocalSource = has.has(shown) ? shown : 'vocals';
+    this.#set({ has, source, vocalSource, ...(source !== before && { tracks: tracksFor(source) }) });
+    this.#layOut();
+    if (source !== before || vocalSource !== shown) this.#sendMix();
+    if (vocalSource !== shown || sources.includes(this.#shownAbove())) await this.#showPeaks();
+    if (!this.#closed) this.voices.sourcesChanged(...sources.filter(one => one !== 'instrumental'));
+    if (sources.includes('instrumental')) await this.#showMusic();
   }
 
   /** Without a waveform the editor still works. */
   async #showPeaks(): Promise<void> {
-    const { source } = this.state;
-    const loading = this.#allPeaks.get(source) ?? this.#audio.peaks(source);
-    this.#allPeaks.set(source, loading);
-    const peaks = await loading.catch(() => null);
-    if (!peaks) this.#allPeaks.delete(source);
-    if (this.#closed || this.state.source !== source) return;
+    const source = this.#shownAbove();
+    const peaks = await this.#peaksOf(source);
+    if (this.#closed || this.#shownAbove() !== source) return;
     this.peaks = peaks;
     this.#stageChanged();
   }
 
+  #shownAbove(): Source {
+    return this.state.has.has('vocals') ? this.state.vocalSource : 'original';
+  }
+
+  async #peaksOf(source: MixSource): Promise<Peaks | null> {
+    const loading = this.#allPeaks.get(source) ?? this.#audio.peaks(source);
+    this.#allPeaks.set(source, loading);
+    const peaks = await loading.catch(() => null);
+    if (!peaks) this.#allPeaks.delete(source);
+    return peaks;
+  }
+
+  /** The music without the voice is there if its waveform is. */
+  async #showMusic(): Promise<void> {
+    if (this.#closed || !this.state.has.has('vocals')) return;
+    const music = await this.#peaksOf('instrumental');
+    if (this.#closed) return;
+    this.#set({ hasMusic: music !== null });
+    // Another chart's sound may not have what was heard
+    if (playedFor(this.state.tracks, this.state) === null) this.#set({ tracks: tracksFor(this.state.source) });
+    this.#sendMix();
+    this.#layOut();
+    this.musicPeaks = music ?? (this.state.has.has('original') ? await this.#peaksOf('original') : null);
+    if (!this.#closed) this.#stageChanged();
+  }
+
   #sendMix(): void {
-    const { source, volume, muted } = this.state;
-    if (this.state.sound === 'ready') this.#send(this.#audio.setMix({ source, song: muted ? 0 : volume, ...LOUDNESS }));
+    const { volume, muted, tracks } = this.state;
+    if (this.state.sound !== 'ready') return;
+    const played = playedFor(tracks, this.state) ?? this.state.source;
+    const mix = played === 'silence' ? { source: this.state.source, song: 0 } : { source: played, song: muted ? 0 : volume };
+    if (mix.source === this.#sentMix?.source && mix.song === this.#sentMix.song) return;
+    this.#sentMix = mix;
+    this.#send(this.#audio.setMix({ ...mix, ...LOUDNESS }));
   }
 
   #sendPlan(): void {
@@ -762,6 +843,15 @@ export class Session {
     this.#stageChanged();
   }
 
+  /** To where the next or the previous note of the active singer begins. */
+  seekNote(direction: 1 | -1): void {
+    const { editor } = this.stage;
+    const here = playheadBeat(this.stage, this.playback);
+    const starts = editor.chart.notes.filter(isNote).filter(note => isEditable(editor, note)).map(note => note.startBeat)
+      .filter(beat => (beat - here) * direction > 0.01);
+    if (starts.length) this.seek(msAt(editor, direction > 0 ? Math.min(...starts) : Math.max(...starts)));
+  }
+
   /** -1: backwards, 1: on, each twice as fast with every press; 0 stops. On at the normal speed it simply plays. */
   shuttle(direction: 1 | -1 | 0): void {
     const now = this.state.shuttle || (this.state.playing ? 1 : 0);
@@ -825,10 +915,26 @@ export class Session {
 
   setSource(source: Source): void {
     if (!this.state.has.has(source)) return this.tell('editor.no_source');
-    this.#set({ source });
+    this.#set({ source, tracks: tracksFor(source), ...(source !== 'original' && { vocalSource: source }) });
     this.#sendMix();
     this.#storeView();
     void this.#showPeaks();
+  }
+
+  /** Mute or solo of one track. What the song has no sound for is told, and nothing changes. */
+  switchTrack(name: TrackName, what: keyof TrackSwitches): void {
+    const { tracks: before } = this.state;
+    const tracks: Tracks = { ...before, [name]: { ...before[name], [what]: !before[name][what] } };
+    const played = playedFor(tracks, this.state);
+    if (played === null) return this.tell('editor.no_source');
+    this.#set({ tracks, ...(played !== 'silence' && played !== 'instrumental' && { source: played }) });
+    this.#sendMix();
+    this.#storeView();
+  }
+
+  /** Whether a track is heard now. */
+  isTrackHeard(name: TrackName): boolean {
+    return !this.state.muted && isHeard(this.state.tracks, name);
   }
 
   /** As soon as what is being written is there. */
@@ -1357,7 +1463,7 @@ export class Session {
       this.record.close();
       this.#vocals = new EditedVocals(this.#id, this.#engine, data, editor.chart.cleanup);
       void this.#lookUpDoubts();
-      if (sound) await this.#reloadSound('vocals', 'edited', 'original');
+      if (sound) await this.#reloadSound('vocals', 'edited', 'original', 'instrumental');
       return true;
     } catch (error) {
       this.tell('editor.load_failed', errorText(error));
@@ -1449,10 +1555,10 @@ export class Session {
   }
 
   #storeView(): void {
-    const { zoom, waveform, follow: followMode, source, volume, speed, tones, onlyActiveTones, metronome } = this.state;
+    const { zoom, waveform, musicShown, follow: followMode, source, volume, speed, tones, onlyActiveTones, metronome } = this.state;
     const view: ViewSettings = {
       playheadMs: this.playback.playheadMs, middleBeat: this.#startAt ? this.#startAt.middleBeat : middleBeat(this.stage.view),
-      zoom, waveform, follow: followMode, source, volume, speed, tones, onlyActiveTones, metronome,
+      zoom, waveform, musicShown, follow: followMode, source, volume, speed, tones, onlyActiveTones, metronome,
     };
     this.#settings.write(settingKeys.view(this.#id), JSON.stringify(view)).catch(() => {});
   }

@@ -1,4 +1,4 @@
-/** BPM, GAP, START, END and the grid: in the toolbar, in the tapper's window, and the downbeat's panel over the roll. */
+/** BPM, GAP, START, END and the grid: in the inspector, in the tapper's window, and the downbeat's panel over the roll. */
 import {
   SIGNATURE_DENOMINATORS, SIGNATURE_NUMERATORS, TAP_MULTIPLIERS, bpmConcern, downbeatBeat, metronomeIntervals, multipliedBpm, resetDownbeat,
   setEnd, setMetronome, setStart, startPastFirstNote, tappedBpm,
@@ -11,15 +11,18 @@ import { useEditor } from './context.ts';
 import { Dialog, Tool } from './controls.tsx';
 import type { IconName } from './icon.tsx';
 
-export function Timing() {
+/** The song's settings, in the inspector. */
+export function SongSettings() {
   const { session, state, t } = useEditor();
   const shown = (id: 'tap' | 'start' | 'end') => isToolShown(id, state().hidden, state());
   const chart = createMemo(() => state().editor.chart);
   const late = () => startPastFirstNote(state().editor);
   return (
-    <div class="uke-group">
-      <Bpm />
-      <Show when={shown('tap')}><Tool name={t('editor.tap')} label={<span class="uke-caption">{t('editor.tap')}</span>} icon="tap" onClick={() => session.openTapper()} /></Show>
+    <section class="uke-settings">
+      <div class="uke-setting">
+        <Bpm />
+        <Show when={shown('tap')}><Tool name={t('editor.tap')} icon="tap" label={t('editor.tap')} onClick={() => session.openTapper()} /></Show>
+      </div>
       <Place mode="gap" label="GAP" hint={'editor.gap_set'} keys="Mod+G" value={`${chart().gapMs} ms`} />
       <Show when={shown('start')}>
         <Place
@@ -34,8 +37,15 @@ export function Timing() {
           remove={'editor.end_remove'} onRemove={() => session.change(editor => setEnd(editor, null))}
         />
       </Show>
-      <Tool name={t('editor.help_align')} icon="align" keys="Shift+B" on={state().editor.aligning} onClick={() => session.toggleAlign()} />
-    </div>
+      <Tool name={t('editor.help_align')} label={t('editor.help_align')} icon="align" keys="Shift+B" on={state().editor.aligning} onClick={() => session.toggleAlign()} />
+      <Show when={isToolShown('metronome', state().hidden, state())}>
+        <Tool name={t('editor.downbeat')} label={t('editor.downbeat')} icon="downbeat" on={state().downbeatPanel} onClick={() => session.toggleDownbeatPanel()} />
+      </Show>
+      <Tool
+        name={t('editor.tags')} icon="tags" onClick={() => session.openWindow('tags')}
+        label={<><span class="muted">{t('editor.tags')}</span> <span class="ellipsis">{state().editor.song.tags.join(', ')}</span></>}
+      />
+    </section>
   );
 }
 
@@ -72,7 +82,7 @@ function Place(props: {
 }) {
   const { session, state, t } = useEditor();
   return (
-    <span class="uke-value">
+    <span class="uke-value uke-setting">
       <Tool
         name={`${props.label}: ${t(props.hint)}`} {...(props.keys && { keys: props.keys })} on={state().editor.pickMode === props.mode}
         {...(props.warn && { icon: 'warning' as IconName, class: 'uke-problems' })} onClick={() => session.pick(props.mode)}

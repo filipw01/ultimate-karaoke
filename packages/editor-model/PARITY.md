@@ -46,7 +46,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Play a note's pitch: P, Tab, menu | model, audio | `secondsOf` | `edit: a note's length in seconds` | ✔ `editor/keys: P`, `editor/keys: Tab` |
 | Drag pitch preview: hear the pitch while moving | view, audio | `pointerDown` `pointerMove` (the effects `tone`, `toneEnd`) | `view/gestures: on a note selects it and sounds its pitch while held`, `view/gestures: on the vocal trace sounds its pitch` | ✔ asked for at the right moment; to be heard with the app's sound |
 | Tooltip: why a note is red, what its red dot means | view, app | `chartProblems` (packages/chart) `tipAt` | `view/hit: why a note is red, and what its red dot means` | ✔ demo |
-| The selected note's data in the toolbar and panel | app | `selectedNotes` | | ✔ demo. Differs: a fixed place in the toolbar with the number of notes, "show" and "deselect", where the panel could be dragged and lay over notes |
+| The selected note's data in the toolbar and panel | app | `selectedNotes` | | ✔ demo. Differs: a fixed place in the line at the bottom with the number of notes, "show" and "deselect", where the panel could be dragged and lay over notes |
 
 ## Line breaks
 
@@ -127,7 +127,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | Asking before the engine downloads something for a tool | app | `Downloads` in packages/editor | | ✔ `editor/downloads: a tool asks, downloads and goes on by itself` |
 | Problems marked on the canvas and the bottom bar | view | `chartProblems` (packages/chart) `arrange` `drawFrame` `barMarks` | `view/draw: a problem has a red border and a sign; what was found is marked`, `view/bar: what is marked on it` | ✔ |
 | Find: Ctrl+F, Enter, Shift+Enter, Escape | model, view, app | `findNotes` `nextMatch` `drawFrame` | `markers: find`, `view/draw: a problem has a red border and a sign; what was found is marked` | ✔ `editor/session: find goes round the matches and brings them to the middle` |
-| Jump to 0 and to GAP: buttons | audio | | | ✔ demo |
+| Jump to 0 and to GAP: buttons | audio | | | ✔ `editor/layout.browser: every control there was can be reached`. Differs: in the ⋯ menu; the buttons beside Play go from note to note |
 
 ## Cleanup ranges and recording
 
@@ -182,7 +182,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | After stop and seek, the sound is where the playhead is (also in files over 10 MB) | audio | | | ✔ `editor/session: a click puts the playhead there, also while it plays` |
 | Drag the playhead: grains of sound and MIDI | view, audio | `pointerDown` `pointerMove` (the effects `scrub`, `scrubEnd`) | `view/gestures: is dragged with its sound and let go, inside the song`, `view/gestures: comes to a press on the ruler and goes along with it; while the song plays it only jumps` | ✔ asked for at the right moment; to be heard with the app's sound |
 | Speed 0.25 to 1 with the pitch kept | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
-| Source: vocals, edited, full mix | audio, app | | | ✔ `editor/session: a song without vocals plays the full mix` |
+| Source: vocals, edited, full mix | audio, app | | | ✔ `editor/session: mute and solo of the vocals and the music say what the sound host plays`, `editor/session: a song without vocals plays the full mix`. Differs: mute and solo beside the tracks, and the music can be heard alone |
 | Volume, mute the vocals | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
 | MIDI tones: 9; in a duet of one singer or both | audio | | | ✔ `editor/session: loudness, mute, speed; the tones follow the notes` |
 | Microphone: T, level, gain, choice of device | audio, app | | | ✔ `editor/voices: what belongs to the user is kept for all songs; what isn't ours is ignored`, `editor/voices: no microphone, one that doesn't open, one that is pulled out` |
@@ -209,7 +209,7 @@ component, so that nothing it could do was lost ("the earlier editor" and "befor
 | The song's own video in the preview, silent and in step with the playhead; without one the background or the cover | app | | | ✔ `editor/video.browser: standing, sought, playing, stopped, at other speeds: within 0.1 s of the playhead`, `editor/video.browser: wound with J and L it goes along; stopped, it is at the place`, `editor/video.browser: what cannot be shown is passed over; with nothing left, and without a video, the ground stays`. The app says where the file is |
 | J, K, L wind, stop and play, as in DaVinci Resolve | model, app | `lookUpKey` | `keymap: what the view has to do is left to it` | ✔ `editor/keys: L plays, then winds on twice as fast with every press; K stops there` |
 | Menus: note, line break, group, flag, range, waveform, empty place | view, app | `openMenu` `menuTargetAt` | `view/hit: what a menu is for` | ✔ `editor/parts: menus` |
-| Toolbar layout: hide tools | app | `EDITOR_TOOLS` (packages/chart) | | ✔ `editor/session: the toolbar's layout is kept for all songs`, `editor/parts: a hidden tool shows while it is in use` |
+| Toolbar layout: hide tools | app | `EDITOR_TOOLS` (packages/chart) | | ✔ `editor/session: the toolbar's layout is kept for all songs`, `editor/parts: a hidden tool shows while it is in use`. Differs: one row of controls, what belongs to a track beside it, the song's settings in the inspector, the rest in the ⋯ menu: `editor/layout.browser: every control there was can be reached` |
 | Help window | app | `KEY_MAP` can fill its list | | ✔ `editor/keys: has every key of the editor, and no other` |
 | Every shortcut | model, app | `KEY_MAP` `keyName` `lookUpKey` `runKey` | `keymap: every shortcut of creator/docs/features/shortcuts.md is in the map`, `keymap: the arrows` | ✔ `editor/keys: the document` |
 | No editing while playing; windows have their own keys | model | `lookUpKey` | `keymap: while the song plays nothing is edited`, `keymap: windows have keys of their own` | ✔ `editor/keys: a key the editor doesn't know, an input method at work and a field are left alone` |

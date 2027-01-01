@@ -5,6 +5,9 @@ export interface Panels {
   readonly inspector: boolean;
 }
 
+/** What the inspector shows. */
+export type InspectorTab = 'note' | 'song' | 'check';
+
 /** The roll needs the room more than the preview does. */
 export const FIRST_PANELS: Panels = { preview: false, inspector: true };
 

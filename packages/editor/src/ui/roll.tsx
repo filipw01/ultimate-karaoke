@@ -4,6 +4,7 @@ import { runCanvas } from './canvas.ts';
 import type { ShownTip } from './canvas.ts';
 import { useEditor } from './context.ts';
 import { Find } from './find.tsx';
+import { Heads } from './heads.tsx';
 import { RangeChip } from './range.tsx';
 import { playheadBeat } from '@uk/editor-view';
 import { Tool } from './controls.tsx';
@@ -24,6 +25,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
   onSettled(() => runCanvas({ session, canvas, bar, theme, onFrame: () => props.onFrame(), onTip: setTip }));
   return (
     <>
+      <Heads />
       <div class="uke-roll">
         <canvas
           ref={el => {

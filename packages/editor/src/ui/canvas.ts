@@ -87,7 +87,7 @@ export function runCanvas({ session, canvas, bar, theme, onFrame, onTip }: Canva
       markedFrom = from;
       [marked.width, marked.height] = [bar.width, bar.height];
       markedContext.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const sound = peaks && { peaks, edited: session.state.source === 'edited', fromMs: msAt(editor, range.from), toMs: msAt(editor, range.to) };
+      const sound = peaks && { peaks, edited: session.state.has.has('vocals') && session.state.vocalSource === 'edited', fromMs: msAt(editor, range.from), toMs: msAt(editor, range.to) };
       drawBarMarks(markedContext, size, barMarks(editor), sound, colors);
     }
     barContext.setTransform(1, 0, 0, 1, 0, 0);
