@@ -74,6 +74,8 @@
   "editor.tolerance_hard": "Hard",
   "editor.tolerance_medium": "Medium",
   "editor.tolerance_easy": "Easy",
+  "editor.voice_waits": "Analysing…",
+  "editor.sung": "Your voice",
   "editor.sung_shown": "Show what was sung",
   "editor.sung_clear": "Clear what was sung",
   "editor.sung_export": "Export what was sung as a file",

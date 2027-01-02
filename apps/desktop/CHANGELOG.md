@@ -36,3 +36,4 @@ Newest first; CHANGELOG.pl.md says the same in Polish. About shows the part of t
 - The note editor has one row of controls instead of five, so the notes get two thirds of the window. What belongs to a track is beside it, the song's settings are in the inspector, and rare tools are in the ⋯ menu.
 - Vocals and music are separate tracks in the note editor, each with mute and solo. The music can be heard alone.
 - The note editor's Inspector is a form: type a note's syllable, pitch, beat and length, or change all selected notes at once. The song's title, artist and language are there too.
+- Note editor: the switches beside the notes have their names and keys, and one that is still working says so in words.

@@ -81,15 +81,17 @@ describe('the inspector as a form, in a browser', { skip: chromium ? false : 'th
     await page.size(1200, 900);
     await open();
     await first();
-    const pressNote = async (x: number, y: number) => {
+    const left = await page.js<number>(`document.querySelector('.uke-heads').getBoundingClientRect().right`);
+    const pressNote = async (fromNames: number, y: number) => {
+      const x = left + fromNames;
       await page.mouse('press', x, y);
       await page.mouse('release', x, y);
       await wait(50);
     };
     await fill('Syllable', 'Len', null);
-    await pressNote(360, 413);
+    await pressNote(250, 413);
     assert.equal(await value('Syllable'), 'terns');
-    await pressNote(240, 525);
+    await pressNote(130, 525);
     assert.equal(await value('Syllable'), 'Len');
   });
 

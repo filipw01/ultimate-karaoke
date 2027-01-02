@@ -9,7 +9,7 @@ import { isToolShown } from '../tools.ts';
 import { TOLERANCES } from '../voices.ts';
 import type { Tolerance } from '../voices.ts';
 import { useEditor } from './context.ts';
-import { Slider, Tool } from './controls.tsx';
+import { NamedTool, Slider, Tool } from './controls.tsx';
 import { Panel } from './generate.tsx';
 
 const TOLERANCE_NAMES: Readonly<Record<Tolerance, TextKey>> = { 1: 'editor.tolerance_hard', 2: 'editor.tolerance_medium', 3: 'editor.tolerance_easy' };
@@ -21,38 +21,42 @@ export function VoiceTools() {
   const tool = session.voices;
   const mic = () => isToolShown('mic', state().hidden, state());
   const vocal = () => isToolShown('vocal', state().hidden, state());
+  // Switched on, they wait for the song's sound first
+  const waits = (on: boolean, loading: boolean) => (loading || (on && state().sound === 'loading')) && t('editor.voice_waits');
   return (
     <>
       <Show when={vocal()}>
-        <Tool
-          name={t('editor.vocal_trace')} icon="vocal" keys="V" on={state().tracing} class={state().traceLoading ? 'uke-busy' : ''}
+        <NamedTool
+          name={t('editor.vocal_trace')} icon="vocal" keys="V" on={state().tracing} waits={waits(state().traceShown, state().traceLoading)}
           onClick={() => tool.toggleTrace()}
-        />
-        <Show when={state().tracing || state().traceShown}>
-          <Tool
-            name={t('editor.trace_shown')} icon={state().traceShown ? 'shown' : 'hidden'} keys="Shift+V" on={state().traceShown}
-            onClick={() => tool.toggleTraceShown()}
-          />
-        </Show>
+        >
+          {(state().tracing || state().traceShown) && (
+            <Tool
+              name={t('editor.trace_shown')} icon={state().traceShown ? 'shown' : 'hidden'} keys="Shift+V" on={state().traceShown}
+              onClick={() => tool.toggleTraceShown()}
+            />
+          )}
+        </NamedTool>
       </Show>
       <Show when={isToolShown('pitch', state().hidden, state())}>
-        <Tool
-          name={t('editor.pitch_line')} icon="pitch" on={state().pitchLine} class={state().lineLoading ? 'uke-busy' : ''}
+        <NamedTool
+          name={t('editor.pitch_line')} icon="pitch" on={state().pitchLine} waits={waits(state().pitchLine, state().lineLoading)}
           onClick={() => tool.togglePitchLine()}
         />
       </Show>
       <Show when={mic()}>
-        <Tool
-          name={t('editor.mic')} icon="mic" keys="T" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
-          onClick={() => void tool.toggleSinging()}
+        <NamedTool
+          name={t('editor.mic')} icon="mic" keys="T" on={state().singing}
+          waits={state().singing && state().micOpen === 'opening' && t('editor.mic_opening')} onClick={() => void tool.toggleSinging()}
         />
         <Show when={state().hasSung}>
-          <Tool
-            name={t('editor.sung_shown')} icon={state().sungShown ? 'shown' : 'hidden'} keys="Shift+T" on={state().sungShown}
+          <NamedTool
+            name={t('editor.sung_shown')} label={t('editor.sung')} icon={state().sungShown ? 'shown' : 'hidden'} keys="Shift+T" on={state().sungShown}
             onClick={() => tool.toggleSung()}
-          />
-          <Tool name={t('editor.sung_clear')} icon="clear" onClick={() => tool.clearSung()} />
-          <Tool name={t('editor.sung_export')} icon="export" onClick={() => void tool.exportSung()} />
+          >
+            <Tool name={t('editor.sung_clear')} icon="clear" onClick={() => tool.clearSung()} />
+            <Tool name={t('editor.sung_export')} icon="export" onClick={() => void tool.exportSung()} />
+          </NamedTool>
         </Show>
         <Show when={state().singing}>
           <div class="uke-singing">

@@ -11,7 +11,7 @@ import { isToolShown } from '../tools.ts';
 import { FOLDED_PX, areSeparate, musicHeight, switchesOf } from '../tracks.ts';
 import type { TrackName } from '../tracks.ts';
 import { useEditor } from './context.ts';
-import { Tool } from './controls.tsx';
+import { NamedTool, Tool } from './controls.tsx';
 import { Controls } from './toolbar.tsx';
 import { VoiceTools } from './voices.tsx';
 
@@ -29,7 +29,7 @@ export function Heads() {
         </button>
         <section class="uke-head uke-head-notes" aria-label={t('editor.track_notes')}>
           <b>{t('editor.track_notes')}</b>
-          <div class="uke-switches"><VoiceTools /><Tones /><Metronome /></div>
+          <div class="uke-named-tools"><VoiceTools /><Tones /><Metronome /></div>
           <Singers />
         </section>
         <section class="uke-head" aria-label={t('editor.track_lyrics')}><b>{t('editor.track_lyrics')}</b></section>
@@ -108,15 +108,14 @@ function Tones() {
   const { session, state, t } = useEditor();
   const duet = createMemo(() => isDuetChart(state().editor.chart.notes));
   return (
-    <>
-      <Tool name={t('editor.tones')} icon="tones" keys="9" on={state().tones} onClick={() => session.toggle('tones')} />
-      <Show when={duet() && state().tones}>
+    <NamedTool name={t('editor.tones')} icon="tones" keys="9" on={state().tones} onClick={() => session.toggle('tones')}>
+      {duet() && state().tones && (
         <Tool
           name={t('editor.tones_whose')} onClick={() => session.toggle('onlyActiveTones')} class="uke-tones-of"
           label={<span class="ellipsis">{state().onlyActiveTones ? say(t, nameOf(namesOf(state().editor), state().editor.activeSinger)) : t('editor.tones_both')}</span>}
         />
-      </Show>
-    </>
+      )}
+    </NamedTool>
   );
 }
 
@@ -124,7 +123,7 @@ function Metronome() {
   const { session, state, t } = useEditor();
   return (
     <Show when={isToolShown('metronome', state().hidden, state())}>
-      <Tool name={t('editor.metronome')} icon="metronome" keys="0" on={state().metronome} onClick={() => session.toggle('metronome')} />
+      <NamedTool name={t('editor.metronome')} icon="metronome" keys="0" on={state().metronome} onClick={() => session.toggle('metronome')} />
     </Show>
   );
 }

@@ -147,6 +147,29 @@ describe('the layout, in a browser', { skip: chromium ? false : 'there is no Chr
     await wait(1500);
     await press(named(t('editor.pause')));
     has(await names('.uke-heads'), ['editor.sung_shown', 'editor.sung_clear', 'editor.sung_export'], 'sung');
+    await shot('sung');
+  });
+
+  /** The analysis never ends, so what waits for it stays. */
+  const waiting = async () => {
+    await page.js(`test.audio.vocalTrace = test.audio.pitchLine = () => new Promise(() => {}); 0`);
+    await press('.uke-named:nth-child(1) > button');
+    await press('.uke-named:nth-child(2) > button');
+    await wait(100);
+  };
+  const rows = () => page.js<[string, number, number][]>(`[...document.querySelectorAll('.uke-named')].map(one => { const r = one.getBoundingClientRect(); return [one.querySelector('.ellipsis').textContent, Math.round(r.top), Math.round(r.height)]; })`);
+
+  test('the switches beside the notes have their names, and what waits says so where it stands', async () => {
+    await open(CLOSED);
+    const before = await rows();
+    assert.deepEqual(before.map(([name]) => name), (['editor.vocal_trace', 'editor.pitch_line', 'editor.mic', 'editor.tones', 'editor.metronome'] as const).map(key => t(key)));
+    await shot('names');
+    await waiting();
+    assert.deepEqual(await rows(), before, 'nothing moves');
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('.uke-named [role=status]')].map(one => one.textContent)`), [t('editor.voice_waits'), t('editor.voice_waits')]);
+    assert.equal(await count('.uke-named [aria-busy=true] .uke-spinner'), 2);
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('.uke-named .ellipsis')].filter(one => one.scrollWidth > one.clientWidth).map(one => one.textContent)`), [], 'nothing is cut off');
+    await shot('names-waiting');
   });
 
   test('START and END can be taken away; doubts are settled in the inspector; a finished song becomes a draft again', async () => {
@@ -208,9 +231,11 @@ describe('the layout, in a browser', { skip: chromium ? false : 'there is no Chr
     await page.js(`globalThis.english = { ...TEXTS }; Object.assign(TEXTS, ${JSON.stringify(pl)}); 0`);
     for (const missing of [[], ['instrumental']]) {
       await open({ app: true, doubts: true, edited: true, duet: true, missing, panels: { preview: true, inspector: true } });
+      await waiting();
+      await press('.uke-named:nth-child(4) > button');
       for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) {
         await page.size(width, height);
-        const cut = await page.js<string[]>(`[...document.querySelectorAll('.uke-toolbar .uke-tool, .uke-head-name > b, .uke-head > b, .uke-switches, .uke-none, .uke-tempo')].filter(one => one.getClientRects().length && (one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 3)).map(one => one.className + ' ' + one.textContent)`);
+        const cut = await page.js<string[]>(`[...document.querySelectorAll('.uke-toolbar .uke-tool, .uke-head-name > b, .uke-head > b, .uke-switches, .uke-none, .uke-tempo, .uke-named, .uke-named .ellipsis:not(.uke-tones-of *)')].filter(one => one.getClientRects().length && (one.scrollWidth > one.clientWidth + 1 || one.scrollHeight > one.clientHeight + 3)).map(one => one.className + ' ' + one.textContent)`);
         assert.deepEqual(cut, [], `${width}×${height}`);
         const lines = await page.js<number[]>(`[...document.querySelectorAll('.uke-head:not(.uke-head-notes) .uke-switches')].map(one => new Set([...one.children].map(child => Math.round(child.getBoundingClientRect().top / 15))).size)`);
         assert.ok(lines.every(n => n === 1), `the buttons of a track stand in one line: ${lines}`);

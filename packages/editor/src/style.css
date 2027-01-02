@@ -401,16 +401,6 @@
 
 /* ──── Voices ──── */
 
-.uke-busy {
-  animation: uke-busy 1s ease-in-out infinite alternate;
-}
-
-@keyframes uke-busy {
-  to {
-    opacity: var(--disabled);
-  }
-}
-
 .uk-editor .uke-choice {
   max-width: 150px;
   height: 30px;
@@ -1004,12 +994,13 @@ html:not([data-sees-no-video]) .uke-video.open {
   --uke-side: 0px;
   display: grid;
   grid-template: "top top top" var(--uke-row) "bar bar side" 3.2em "transport transport side" var(--uke-row) "heads roll side" minmax(0,1fr)
-    "status status status" auto / 104px minmax(0,1fr) var(--uke-side);
+    "status status status" auto / var(--uke-names) minmax(0,1fr) var(--uke-side);
   box-sizing: border-box;
   min-width: 0;
   color: var(--uke-text);
   background: var(--uke-bar-color);
   font: 400 clamp(12px,.92vw,19px)/1.3 var(--font-sans,system-ui);
+  --uke-names: 176px;
   --uke-text: #f1eefc;
   --uke-bar-color: #17142a;
   --uke-line: #2e2949;
@@ -1104,12 +1095,29 @@ html:not([data-sees-no-video]) .uke-video.open {
 .uke-heads .uke-tool { min-width: 23px; height: 22px; padding: 0 3px; color: var(--on-surface-variant); }
 .uke-heads .uke-fold { height: 18px; min-width: 20px; }
 .uke-silent .uke-head-name > b { opacity: .55; }
-.uke-heads .uke-edited { max-width: 53px; padding: 0 1px; overflow: hidden; font-size: 9.5px; }
+.uke-heads .uke-edited { max-width: 90px; padding: 0 .5em; overflow: hidden; font-size: 11px; }
 .uke-none { display: block; overflow: hidden; font-size: 10px; line-height: 1.15; }
-.uke-head-notes .uke-tones-of { max-width: 88px; }
+.uke-named-tools { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; margin: .35em .35em 0 -.3em; }
+.uke-named { display: flex; align-items: center; min-width: 0; border-radius: .42em; color: var(--on-surface-variant); }
+.uke-named:hover { background: var(--hover); }
+.uke-named.on { background: var(--selected); color: var(--uke-pressed); }
+/* As high with a second line as without, so nothing moves when it waits */
+.uke-named > button:first-child { flex: 1; display: flex; align-items: center; gap: .6em; min-width: 0; height: 30px; padding: 0 .5em; border-radius: inherit; color: inherit; text-align: left; }
+.uke-named > button:first-child > .icon { flex: none; width: 18px; height: 18px; }
+.uke-named-text { flex: 1; display: grid; min-width: 0; color: var(--uke-text); line-height: 1.15; }
+.uke-named.on .uke-named-text { color: inherit; }
+.uke-named small { color: var(--on-surface-variant); font-size: 10.5px; }
+.uke-named kbd { flex: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 11px; opacity: .7; }
+.uke-named > .uke-tool { flex: none; color: inherit; }
+.uke-named > .uke-tool[aria-pressed=true] { background: none; }
+.uke-named > .uke-tool:hover { background: var(--hover); }
+.uke-named > .uke-tones-of { max-width: 62px; margin-right: 3px; padding: 0 .4em; background: var(--uke-key); font-size: 11px; }
+.uke-spinner { flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 1px; border: 2px solid color-mix(in srgb,var(--primary) 28%,transparent); border-top-color: var(--primary); border-radius: 50%; animation: uke-turn .8s linear infinite; }
+@keyframes uke-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .uke-spinner { animation-duration: 4s; } }
 .uke-singing { display: grid; gap: 4px; width: 100%; padding: 4px 4px 4px .4em; }
 .uke-heads .uke-singing :is(.uke-level, .uke-choice, .uke-slider, input) { width: 100%; min-width: 0; margin: 0; }
-.uk-editor .uke-heads .uke-choice { height: 24px; padding: 0 4px; font-size: 11px; }
+.uk-editor .uke-heads .uke-choice { height: 26px; padding: 0 4px; border: 1px solid var(--uke-line); border-radius: .42em; background: var(--uke-key); color: var(--uke-text); font-size: 11.5px; }
 .uke-singers { display: grid; gap: 2px; margin-top: 8px; }
 .uke-singers button { display: flex; align-items: center; min-width: 0; height: 24px; margin-left: -.3em; padding: 0 .3em; border-radius: .42em; }
 .uke-singers button:hover { background: var(--hover); }
