@@ -28,9 +28,9 @@ No terminal is needed. The app uses the JSON files and Mac archive for automatic
 
 | Computer | Download | Status |
 |---|---|---|
-| [Apple Silicon Mac](#apple-silicon-mac) | [Download DMG](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.2/Ultimate-Karaoke-v0.1.0-preview.2-arm64.dmg) | macOS 15.8.2 or newer |
-| [Windows x64](#windows-x64) | [Download Setup](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.2/Ultimate-Karaoke-x64-Setup.exe) | Requires WebView2 |
-| [Linux x86_64](#linux-appimage) | [Download AppImage](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.2/Ultimate-Karaoke-x86_64.AppImage) | Verified on Ubuntu 24.04 |
+| [Apple Silicon Mac](#apple-silicon-mac) | [Download DMG](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.3/Ultimate-Karaoke-v0.1.0-preview.3-arm64.dmg) | macOS 15.8.2 or newer |
+| [Windows x64](#windows-x64) | [Download Setup](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.3/Ultimate-Karaoke-x64-Setup.exe) | Requires WebView2 |
+| [Linux x86_64](#linux-appimage) | [Download AppImage](https://github.com/filipw01/ultimate-karaoke/releases/download/v0.1.0-preview.3/Ultimate-Karaoke-x86_64.AppImage) | Verified on Ubuntu 24.04 |
 
 Already installed? Open **Settings → About → Check for updates**. Enable **Include preview releases**
 to receive prereleases. Finish singing and save your work before updating.
