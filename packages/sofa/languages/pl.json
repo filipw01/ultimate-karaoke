@@ -223,7 +223,7 @@
   "sources.all_usdb_songs": "Wszystkie piosenki z USDB",
   "editor.mic": "Śpiewaj razem",
   "editor.vocal_trace": "Ślad wokalu",
-  "editor.pitch_line": "Linia wysokości dźwięku",
+  "editor.pitch_line": "Linia melodii",
   "editor.tap": "Wystukaj BPM",
   "editor.start": "START",
   "editor.end": "END",

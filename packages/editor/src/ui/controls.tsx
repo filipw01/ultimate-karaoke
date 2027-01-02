@@ -1,5 +1,5 @@
 import type { JSX } from '@solidjs/web';
-import { Show, createEffect, onSettled } from 'solid-js';
+import { Show, children, createEffect, onSettled } from 'solid-js';
 import { keyLabel } from '../help.ts';
 import { useEditor } from './context.ts';
 import { Icon } from './icon.tsx';
@@ -25,6 +25,31 @@ export function Tool(props: {
       <Show when={props.icon}>{icon => <Icon name={icon()} class="md" />}</Show>
       {props.label}
     </button>
+  );
+}
+
+/** A switch beside the notes, with its name. `waits`: what it is still waiting for, said under the name. `children`: what else belongs to it. */
+export function NamedTool(props: {
+  name: string; label?: string; icon: IconName; keys?: string; on: boolean; waits?: string | false; onClick: () => void; children?: JSX.Element;
+}) {
+  const { t, mac } = useEditor();
+  const keys = () => props.keys && keyLabel(props.keys, t, mac);
+  const more = children(() => props.children);
+  return (
+    <div class={['uke-named', { on: props.on }]}>
+      <button
+        type="button" title={keys() ? `${props.name} (${keys()})` : props.name} aria-label={props.name} aria-pressed={props.on ? 'true' : 'false'}
+        aria-busy={props.waits ? 'true' : undefined} onClick={() => props.onClick()}
+      >
+        <Show when={props.waits} fallback={<Icon name={props.icon} class="md" />}><i class="uke-spinner" /></Show>
+        <span class="uke-named-text">
+          <span class="ellipsis">{props.label ?? props.name}</span>
+          <Show when={props.waits}>{waits => <small class="ellipsis" role="status">{waits()}</small>}</Show>
+        </span>
+        <Show when={keys() && !more()}><kbd>{keys()}</kbd></Show>
+      </button>
+      {more()}
+    </div>
   );
 }
 
