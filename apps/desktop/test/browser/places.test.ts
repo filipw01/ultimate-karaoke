@@ -32,6 +32,8 @@ const BUSY = [
 ];
 const MANY = Array.from({ length: 5 }, (_, n) => BUSY.map((one, i) => ({ ...one, id: `m${n * 10 + i}`, title: n ? one.title : `${one.title} (wersja akustyczna z koncertu w Nowym Dworze Mazowieckim)` }))).flat();
 
+const CHART = `#TITLE:Two Umbrellas\n#ARTIST:Mara Quill & Joe Tandy\n#BPM:300\n#GAP:1000\n: 0 4 60 Rain \n: 6 4 62 falls \n- 12\n* 14 6 64 down\nE`;
+
 const fake = new FakeSessions();
 const evening = (id: number, songs: number, endedAtUtc: string | null = `2026-12-${10 + id}T23:35:00Z`) => ({ id, name: null, startedAtUtc: `2026-12-${10 + id}T18:50:00Z`, endedAtUtc, songs });
 
@@ -41,15 +43,17 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
   before(async () => {
     page = await openApp(chromium!);
     await page.js(`window.faults = ${faults};
-      window.asked = []; window.queue = { items: [], paused: false };
+      window.lacks = {}; window.songNeeds = []; window.asked = []; window.queue = { items: [], paused: false };
       for (const command of ["end_the_evening", "remove_session", "remove_singer", "start_engine", "stop_engine", "open_engine_log", "ask_youtube_now", "set_engine_in_use"]) answers[command] = () => (asked.push(command), null);
       window.fetch = async (address, init = {}) => {
         const path = new URL(address).pathname.replace("/api", "");
         const body = init.body ? JSON.parse(init.body) : undefined;
         if (init.method && init.method !== "GET" && !body?.dry_run) asked.push(init.method + " " + path);
         const answer = path === "/processing-queue" ? queue
-          : path === "/setup/status" ? { ffmpeg: true, demucs: true, whisperx: true, wav2vec2: true, aligner: true, pitch: true, notes: true }
-          : path === "/setup/downloads" ? { downloads: [] }
+          : path === "/setup/status" ? { ffmpeg: true, demucs: true, whisperx: true, wav2vec2: true, aligner: true, pitch: true, notes: true, missing_packages: [], ...lacks }
+          : path === "/setup/downloads" ? { downloads: songNeeds }
+          : path.startsWith("/editor-data/") ? { success: true, session_id: "s6", bpm: 300, gap_ms: 1000, beat_phase_ms: 0, audio_duration: 60, syllable_timings: [], ultrastar_content: ${JSON.stringify(CHART)}, vocal_url: "", has_vocals: true, has_original: false, has_edits: false, edit_count: 0, last_saved: null, cleanup_segments: [] }
+          : path.startsWith("/song-output/") ? { path: null, saving: false, error: null, video_status: null, include_video: true, video_url: "", video_gap: 0 }
           : body?.dry_run ? { rerun: ["download", "separate", "lyrics", "tempo", "pitch", "align", "notes", "write"], reused: [], settings: {} }
           : { queued: [], refused: [] };
         return new Response(JSON.stringify(answer), { headers: { "content-type": "application/json" } });
@@ -89,7 +93,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
   });
 
   /** In both languages at every size. */
-  async function fits(name: string, act: () => Promise<void>) {
+  async function fits(name: string, act: () => Promise<void>, root = ".shell") {
     const wrong: string[] = [];
     for (const language of ["en", "pl"]) {
       await page.size(1920, 1080);
@@ -97,7 +101,7 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await act();
       for (const [width, height] of SIZES) {
         await page.size(width, height);
-        for (const fault of await page.js<string[]>("faults()")) wrong.push(`${width} × ${height}, ${language}: ${fault}`);
+        for (const fault of await page.js<string[]>(`faults(${JSON.stringify(root)})`)) wrong.push(`${width} × ${height}, ${language}: ${fault}`);
       }
       await page.size(1920, 1080);
       if (pictures) writeFileSync(join(pictures, `${language}-${name}.png`), await page.picture());
@@ -166,6 +170,17 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.equal(await count(".fix-songs"), 0);
     });
 
+    test("a song whose chart came from USDB says so, and by how much it was moved", async () => {
+      const made = (id: string, shift_ms: number) => {
+        const one = item(id, "Mara Quill", "Two Umbrellas", "ready");
+        return { ...one, steps: one.steps.map((step, i) => (i < 2 ? step : i === 2 ? { ...step, usdb: { id: 7, shift_ms } } : { ...step, state: "skipped", seconds: null })) };
+      };
+      await fits("workshop-usdb", () => fill([...BUSY, made("s7", 1400), made("s8", 0)]));
+      await speak("en");
+      assert.match(await text('[data-job="s7"] .ukc-detail'), /Done · Chart from USDB, moved by 1.4 s$/);
+      assert.match(await text('[data-job="s8"] .ukc-detail'), /Done · Chart from USDB$/);
+    });
+
     test("the engine is stopped and its log opened from its line", async () => {
       await press('[data-do="engine-log"]');
       await press('[data-do="stop-engine"]');
@@ -206,10 +221,93 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       assert.equal(await focused(), "table");
     });
 
-    test("light: its cards only", async () => {
-      const colour = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`);
-      assert.equal(await colour(".ukc-jobs"), "rgb(246, 244, 252)");
-      assert.equal(await colour(".workshop-place"), "rgba(0, 0, 0, 0)");
+    test("it is dark, and so are its windows", async () => {
+      const scheme = (selector: string) => page.js<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).colorScheme`);
+      assert.deepEqual(await Promise.all([".ukc-jobs", ".workshop-place", ".workshop-windows"].map(scheme)), ["dark", "dark", "dark"]);
+    });
+  });
+
+  describe("the note editor", () => {
+    before(async () => {
+      await tell("engine-changed", { state: "Ready", pid: 1, port: 1, version: "1", attached: false, byHand: false, canSwitchPriority: true, memoryMb: 4100, makesRoom: false, error: null });
+    });
+    const box = (selector: string) => page.js<number[]>(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })()`);
+    const seen = (selector: string) => page.js<boolean>(`[...document.querySelectorAll(${JSON.stringify(selector)})].some((one) => one.getClientRects().length > 0)`);
+    const shownPanels = () => Promise.all([".uke-preview", ".uke-inspector"].map(seen));
+    const open = async () => {
+      await page.js(`queue = ${JSON.stringify({ items: BUSY, paused: false })}; window.kept = {}; 0`);
+      await page.js(`Object.assign(answers, { editor_setting: ({ key }) => kept[key] ?? null, save_editor_setting: ({ key, value }) => ((kept[key] = value), null), set_unsaved_work: null, editor_close: null, editor_listen: null, editor_send: null, core_now_ms: () => performance.now(), editor_open: { durationMs: 60000 }, editor_peaks: () => new Float32Array([1, 0.5]).buffer }); 0`);
+      await goTo("workshop");
+      await tell("youtube-line-changed", { waitSec: null, sessions: [], songs: [], orders: [] });
+      await wait(400);
+      await press('[data-job="s6"] [data-do="edit"]');
+      await wait(500);
+      assert.equal(await count(".uk-editor canvas") > 0, true, "the song is open");
+    };
+    const close = async () => {
+      await page.js(`document.querySelector(".uke-toolbar .uke-tool").click(); 0`);
+      await wait(300);
+    };
+
+    test("it has the whole window, and closing it brings the row and the foot back", async () => {
+      await open();
+      for (const [width, height] of SIZES) {
+        await page.size(width, height);
+        assert.deepEqual(await box(".uk-editor"), [0, 0, width, height]);
+      }
+      assert.deepEqual([await seen(".places"), await seen(".shell > .foot")], [false, false]);
+      // Neither the keyboard nor the keys of the app lead out
+      for (let i = 0; i < 40; i++) {
+        await page.key("Tab");
+        assert.equal(await page.js(`!!document.activeElement.closest(".places, .shell > .foot")`), false);
+      }
+      await page.js(`document.querySelector(".uke-roll canvas").focus(); 0`);
+      for (let i = 0; i < 4; i++) await page.key("Escape");
+      assert.equal(await seen(".uk-editor"), true, "Esc does not leave it");
+      await close();
+      assert.deepEqual([await count(".uk-editor"), await seen(".places"), await seen(".shell > .foot"), await seen("[data-job]")], [0, true, true, true]);
+    });
+
+    test("the preview and the inspector open at the side; what is closed leaves its room to the notes", async () => {
+      await open();
+      const width = async () => (await box(".uke-roll")).reduce((_, right, i, [left]) => (i === 2 ? right - left! : _), 0);
+      assert.deepEqual(await shownPanels(), [false, true], "at first the preview is closed");
+      const first = await width();
+      await press('.uke-toolbar [aria-label="Inspector"]');
+      assert.deepEqual(await shownPanels(), [false, false]);
+      assert.ok((await width()) > first * 1.15);
+      await press('.uke-toolbar [aria-label="Preview"]');
+      await wait(200);
+      assert.deepEqual(await shownPanels(), [true, false]);
+      const [[, rollTop, rollRight], [left, top, right, bottom]] = [await box(".uke-roll"), await box(".uke-preview")] as [number[], number[]];
+      assert.ok(left! >= rollRight! && top! < rollTop! && bottom! > rollTop!, "beside the notes and the row of controls, not above them");
+      assert.ok(Math.abs((right! - left!) / (bottom! - top!) - 16 / 9) < 0.03);
+      const colors = () => page.js<number>(`(() => { const c = document.querySelector(".uke-preview canvas"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; const all = new Set(); for (let i = 0; i < d.length; i += 4) all.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return all.size; })()`);
+      assert.ok((await colors()) > 100, "the game is drawn");
+      assert.equal(await page.js(`kept["editor.panels"]`), '{"preview":true,"inspector":false}', "kept for the next song");
+      await close();
+    });
+
+    test("the preview asks for the song's own video by the song, then for the engine's copy, and never by a path", async () => {
+      await open();
+      await page.js(`window.films = []; (() => {
+        const { set, get } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+        Object.defineProperty(HTMLMediaElement.prototype, "src", { configurable: true, get, set(address) { films.push(address); set.call(this, address); } });
+      })(); 0`);
+      await press('.uke-toolbar [aria-label="Preview"]');
+      await wait(500);
+      const [own, engines, ...more] = await page.js<string[]>("films");
+      assert.match(own!, /^picture:\/\/localhost\/video\/[^/]+$/);
+      assert.equal(engines, "http://127.0.0.1:1/api/download-video/s6");
+      assert.deepEqual(more, []);
+      await close();
+    });
+
+    test("with both it fits", async () => {
+      await open();
+      await press('.uke-toolbar [aria-label="Preview"]');
+      await fits("editor", async () => void (await wait(300)));
+      await close();
     });
   });
 
@@ -244,9 +342,9 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await fits("table-all", () => columns(COLUMNS));
       await fits("table", () => columns(["Artist", "Language", "Year", "Plays", "Media"]));
     });
-    test("light: every text of its card is dark", async () => {
-      const light = await page.js<string[]>(`[...document.querySelectorAll(".ukp-table [role=columnheader], .ukp-table [role=gridcell], .ukp-table .status-cell")].filter(el => el.offsetParent && /^rgba?\\((2\\d\\d, ){2}/.test(getComputedStyle(el).color)).map(el => el.className + el.textContent)`);
-      assert.deepEqual(light, []);
+    test("no text of its card is dark on the dark ground", async () => {
+      const dark = await page.js<string[]>(`[...document.querySelectorAll(".ukp-table [role=columnheader], .ukp-table [role=gridcell], .ukp-table .status-cell")].filter(el => el.offsetParent && /^rgba?\\((\\d{1,2}, ){2}/.test(getComputedStyle(el).color)).map(el => el.className + el.textContent)`);
+      assert.deepEqual(dark, []);
     });
     test("its filters fit", async () => {
       await fits("table-filters", async () => {
@@ -300,6 +398,217 @@ describe("the places, in the app's page", { skip: chromium ? false : "there is n
       await page.key("Escape");
       await wait(100);
       assert.equal(await page.js(`document.querySelector(".workshop-list").offsetParent !== null`), true);
+    });
+  });
+
+  describe("the windows that bring songs in", () => {
+    const part = (id: string, name: string, mb: number, nonCommercial = false) => ({
+      id, name, used_for: "", source: "", bytes: mb * 1e6, licence: nonCommercial ? "CC BY-NC-SA 4.0" : "MIT", non_commercial: nonCommercial, in_setup: false, installed: false,
+    });
+    const TOOLS = [part("yt-dlp", "yt-dlp", 36), part("quickjs", "QuickJS", 2)];
+    const VIDEOS = Array.from({ length: 8 }, (_, n) => ({
+      url: `https://www.youtube.com/watch?v=madeupid00${n}`, title: n % 3 ? "Copper Sky" : "Copper Sky (wersja akustyczna z koncertu w Nowym Dworze Mazowieckim, z całą orkiestrą)", channel: "Glass Orchard",
+      duration: 200 + n, song: { artist: "Glass Orchard", title: "Copper Sky" }, thumbnail: "data:,",
+    }));
+    /** What the engine sends on the stream whose address has this in it. */
+    const send = async (of: string, event: object) => {
+      await page.js(`streams.filter(one => !one.isClosed && one.url.endsWith(${JSON.stringify(of)})).forEach(one => one.onmessage({ data: ${JSON.stringify(JSON.stringify(event))} })); 0`);
+      await wait(30);
+    };
+    const search = async () => {
+      await page.js(`{ const field = document.querySelector('[data-do="find"]'); field.value = "copper sky"; field.dispatchEvent(new Event("input", { bubbles: true })); field.focus(); } 0`);
+      await page.key("Enter");
+      await wait(100);
+    };
+    const closeAll = async () => {
+      while (await count("dialog[open]")) {
+        await page.key("Escape");
+        await wait();
+      }
+    };
+    before(async () => {
+      await goTo("workshop");
+      await page.js(`window.streams = []; window.realSource = window.EventSource; window.realFetch = window.fetch; window.youtubeNeeds = []; window.youtubeFails = null;
+        window.EventSource = class { constructor(url) { this.url = url; streams.push(this); } close() { this.isClosed = true; } };
+        window.fetch = (address, init) => {
+          const answer = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+          if (String(address).endsWith("/youtube/search")) return youtubeNeeds.length ? answer({ detail: "YouTube tools", downloads: youtubeNeeds }, 409) : youtubeFails ? answer({ detail: youtubeFails }, 502) : answer({ results: ${JSON.stringify(VIDEOS)} });
+          if (String(address).endsWith("/youtube/inspect")) return answer({ artist: "Glass Orchard", title: "Copper Sky" });
+          return realFetch(address, init);
+        }; 0`);
+    });
+    after(async () => {
+      await closeAll();
+      await page.js(`window.EventSource = realSource; window.fetch = realFetch; window.lacks = {}; window.songNeeds = []; 0`);
+    });
+
+    test("add songs: empty, with results, and with a song that needs downloads", async () => {
+      await page.js(`songNeeds = ${JSON.stringify([...TOOLS, part("aligner", "Tune Studio aligner", 1200, true)])}; 0`);
+      const open = async () => {
+        await closeAll();
+        await press('[data-do="add"]');
+      };
+      await fits("add-empty", open, "dialog.add-songs");
+      await fits("add-found", async () => (await open(), await search()), "dialog.add-songs");
+      await fits("add-chosen", async () => {
+        await open();
+        await search();
+        await press(".ukc-videos li:nth-child(2) > .button");
+        await wait(300);
+      }, "dialog.add-songs");
+      assert.deepEqual(await page.js(`[...document.querySelectorAll("dialog .entry label")].map((one) => [one.querySelector("span").textContent, one.querySelector("input").value])`),
+        [["WYKONAWCA", "Glass Orchard"], ["TYTUŁ", "Copper Sky"]], "a filled field still says what it is");
+      assert.equal(await page.js(`document.querySelector(".ukc-videos li:nth-child(2) > .button").disabled`), true, "not twice");
+      assert.equal(await count(".add-songs [data-download]"), 3);
+      await page.js("songNeeds = []; 0");
+      await closeAll();
+    });
+
+    test("the chart comes from USDB by default, which can be turned down", async () => {
+      const source = '.add-songs [data-setting="lyrics.source"]';
+      const advanced = () => page.js(`document.querySelector(".add-songs details").open = true; document.querySelector(".add-songs details").scrollIntoView(); 0`);
+      await closeAll();
+      await fits("add-usdb", async () => {
+        await closeAll();
+        await press('[data-do="add"]');
+        await search();
+        await press(".ukc-videos li:nth-child(2) > .button");
+        await wait(300);
+        await advanced();
+      }, "dialog.add-songs");
+      await closeAll();
+      await speak("en");
+      await press('[data-do="add"]');
+      await advanced();
+      await wait();
+      assert.match(await text(`${source} .dropdown > button`), /^USDB chart, or LRCLIB \(default\)/);
+      assert.match(await text(".add-songs details"), /needs your USDB login/);
+      await press(`${source} .dropdown > button`);
+      await page.js(`[...document.querySelectorAll('${source} [role=option]')].find((one) => one.textContent.trim() === "LRCLIB").click(); 0`);
+      await wait();
+      assert.doesNotMatch(await text(".add-songs details"), /needs your USDB login/);
+      await closeAll();
+    });
+
+    test("the song's language: the app's own and English first, and typing jumps to a name", async () => {
+      await closeAll();
+      await speak("pl");
+      await press('[data-do="add"]');
+      await search();
+      await press(".ukc-videos li:nth-child(2) > .button");
+      await wait(300);
+      const list = '.add-songs [data-setting="add.language"] .dropdown';
+      await press(`${list} > button`);
+      assert.deepEqual(await page.js(`[...document.querySelectorAll('${list} [role=option]')].slice(0, 3).map((one) => one.textContent.trim())`), ["Polski", "Angielski", "Afrikaans"]);
+      await page.type("por");
+      assert.equal(await page.js("document.activeElement.textContent.trim()"), "Portugalski");
+      await page.key("Enter");
+      assert.equal(await text(`${list} > button`), "Portugalski");
+      await closeAll();
+      await speak("en");
+    });
+
+    test("without a folder for songs it asks where to keep them, and again when a song needs it", async () => {
+      const none = () => page.js(`window.realSources = window.realSources ?? answers.sources; answers.sources = []; answers.add_source = () => { answers.sources = realSources; tell("library-changed", null); return true; }; tell("library-changed", null); 0`);
+      await closeAll();
+      await none();
+      await wait(150);
+      assert.equal(await count("dialog.first-folder"), 1, "by itself");
+      await fits("first-folder", async () => {
+        await closeAll();
+        await press('[data-do="own"]');
+      }, "dialog.first-folder");
+      await press('[data-do="folder-later"]');
+      assert.deepEqual([await count("dialog.first-folder"), await count("dialog.ukc-start")], [0, 1]);
+      await closeAll();
+      await press('[data-do="add"]');
+      assert.equal(await count('.add-songs [data-do="add-folder"]'), 1);
+      await press('.add-songs [data-do="add-folder"]');
+      await wait(150);
+      assert.deepEqual([await count('.add-songs [data-do="add-folder"]'), await text(".add-songs .chosen .setting:last-of-type .dropdown")], [0, "Songs"]);
+      await closeAll();
+      await none();
+      await wait(150);
+      await press('[data-do="own"]');
+      assert.deepEqual([await count("dialog.ukc-start"), await count("dialog.first-folder")], [0, 1], "the question first");
+      await press('[data-do="choose-folder"]');
+      await wait(150);
+      assert.deepEqual([await count("dialog.ukc-start"), await count("dialog.first-folder")], [1, 0]);
+      await closeAll();
+    });
+
+    test("a search that fails says why in the window", async () => {
+      await page.js(`youtubeFails = "YouTube does not answer"; 0`);
+      await press('[data-do="add"]');
+      await search();
+      assert.equal(await text('.add-songs [role="alert"]'), "YouTube does not answer");
+      assert.equal(await count(".toast"), 0);
+      await page.js("youtubeFails = null; 0");
+      await search();
+      assert.deepEqual([await count('.add-songs [role="alert"]'), await count(".ukc-videos li")], [0, VIDEOS.length]);
+      await closeAll();
+    });
+
+    test("what a search needs is asked first; one that fails says so there, and only that one is fetched again", async () => {
+      await page.js(`streams.length = 0; youtubeNeeds = ${JSON.stringify(TOOLS)}; 0`);
+      await press('[data-do="add"]');
+      await search();
+      await fits("offer", async () => {}, "dialog.offer");
+      assert.equal(await page.js("streams.length"), 0, "nothing comes without a yes");
+      await press('[data-do="accept"]');
+      await send("/yt-dlp", { phase: "download", percent: 40, done: 1, total: 2 });
+      assert.deepEqual([await page.js(`document.querySelector('.offer [role="progressbar"]').ariaValueNow`), await count('.offer [data-state="waiting"]')], ["40", 1]);
+      await send("/yt-dlp", { phase: "done", download: TOOLS[0] });
+      await send("/quickjs", { phase: "error", message: "The connection was lost" });
+      assert.equal(await text('.offer [data-download="quickjs"] [role="alert"]'), "The connection was lost");
+      assert.deepEqual([await count(".toast"), await count('.offer [data-state="there"]')], [0, 1]);
+      await press('[data-do="accept"]');
+      assert.deepEqual(await page.js(`streams.map(one => one.url.split("/").at(-1))`), ["yt-dlp", "quickjs", "quickjs"]);
+      await page.js("youtubeNeeds = []; 0");
+      await send("/quickjs", { phase: "done", download: TOOLS[1] });
+      await wait(100);
+      assert.deepEqual([await count("dialog.offer"), await count(".ukc-videos li")], [0, VIDEOS.length], "then the search goes on by itself");
+      await closeAll();
+    });
+
+    test("Cancel stops what is on its way", async () => {
+      await page.js(`streams.length = 0; youtubeNeeds = ${JSON.stringify(TOOLS)}; 0`);
+      await press('[data-do="add"]');
+      await search();
+      await press('[data-do="accept"]');
+      await press(".offer .ukc-foot .button:first-child");
+      assert.deepEqual([await count("dialog.offer"), await page.js("streams.map(one => !!one.isClosed)"), await count(".toast")], [0, [true], 0]);
+      await page.js("youtubeNeeds = []; 0");
+      await closeAll();
+    });
+
+    test("what the engine needs: how far each part and all of it is, and what did not come", async () => {
+      const status = { state: "Ready", pid: 1, port: 1, version: "1", attached: false, byHand: false, canSwitchPriority: true, memoryMb: 4100, makesRoom: false, error: null };
+      await page.js("lacks = { whisperx: false, aligner: false, notes: false }; 0");
+      await tell("engine-changed", { ...status, state: "Starting" });
+      await tell("engine-changed", status);
+      await wait(150);
+      if (!(await count(".setup"))) await press('[data-do="setup"]');
+      await fits("setup", async () => {});
+      assert.equal(await count('.setup [data-state="there"]'), 4);
+      await press('[data-do="download"]');
+      await send("/setup/download", { type: "done", step: "notes", message: "" });
+      await send("/setup/download", { type: "progress", step: "whisperx", message: "", percent: 50 });
+      await fits("setup-running", async () => {});
+      // (362 + 750) of 3062 MB
+      assert.equal(await text(".setup-sum b"), "36 %");
+      await press('[data-do="later"]');
+      assert.match(await text('[data-line="setup"] .ukc-detail'), /36 %/, "it goes on, and the list says how far it is");
+      await press('[data-do="setup"]');
+      await page.js("lacks = { aligner: false }; 0");
+      await send("/setup/download", { type: "error", step: "aligner", message: "The connection was lost" });
+      await send("/setup/download", { type: "complete" });
+      await wait(150);
+      await fits("setup-failed", async () => {});
+      assert.equal(await text('.setup [data-state="failed"] [role="alert"]'), "The connection was lost");
+      assert.match(await text('.setup [data-do="download"]'), /1\.2 GB/, "only what is missing is asked for again");
+      await press('[data-do="later"]');
+      await page.js("lacks = {}; 0");
     });
   });
 

@@ -11,6 +11,8 @@ export interface ViewSettings {
   readonly zoom: number;
   /** The waveform's height; 0: hidden. */
   readonly waveform: number;
+  /** The music's track; false: folded. */
+  readonly musicShown: boolean;
   readonly follow: FollowMode;
   /** null: the best one the song has. */
   readonly source: Source | null;
@@ -22,7 +24,7 @@ export interface ViewSettings {
 }
 
 export const FIRST_VIEW: ViewSettings = {
-  playheadMs: null, middleBeat: null, zoom: ZOOM.start, waveform: WAVEFORM.start, follow: 'page', source: null, volume: 0.8,
+  playheadMs: null, middleBeat: null, zoom: ZOOM.start, waveform: WAVEFORM.start, musicShown: true, follow: 'page', source: null, volume: 0.8,
   speed: 1, tones: false, onlyActiveTones: false, metronome: false,
 };
 
@@ -32,7 +34,7 @@ const isOneOf = (...values: unknown[]) => (value: unknown): boolean => values.in
 
 const FITS: { readonly [K in keyof ViewSettings]: (value: unknown) => boolean } = {
   playheadMs: isNumber(0, Infinity), middleBeat: isNumber(-Infinity, Infinity), zoom: isNumber(ZOOM.min, ZOOM.max),
-  waveform: value => value === 0 || isNumber(WAVEFORM.min, WAVEFORM.max)(value), follow: isOneOf('page', 'steady'),
+  waveform: value => value === 0 || isNumber(WAVEFORM.min, WAVEFORM.max)(value), musicShown: isOneOf(true, false), follow: isOneOf('page', 'steady'),
   source: isOneOf('vocals', 'edited', 'original'), volume: isNumber(0, 1), speed: isOneOf(...SPEEDS),
   tones: isOneOf(true, false), onlyActiveTones: isOneOf(true, false), metronome: isOneOf(true, false),
 };

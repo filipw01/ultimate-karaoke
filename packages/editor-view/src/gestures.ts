@@ -6,12 +6,13 @@
 import { isNote } from '@uk/chart';
 import {
   alignGrid, beatAt, clamp, clearSelection, moveBoundary, moveBreak, moveCleanup, moveFlag, moveLoopEdge, moveNotes, msAt,
-  pressEmpty, pressNote, resizeNote, scrollRange, selectAtPlayhead, selectBox, selectCleanup, selectFlag, selectNote,
-  selectedNotes, setLoop, toggleNote,
+  pressEmpty, pressNote, rangeBeats, resizeNote, scrollRange, selectAtPlayhead, selectBox, selectCleanup, selectFlag, selectNote,
+  selectedNotes, setLoop, splitNote, toggleNote,
 } from '@uk/editor-model';
 import type { EditorState } from '@uk/editor-model';
-import { hitAt, menuTargetAt, picked, tracedPitchAt } from './hit.ts';
+import { cutAt, hitAt, lyricAt, menuTargetAt, picked, tracedPitchAt } from './hit.ts';
 import type { MenuTarget } from './hit.ts';
+import { markUnder, marksFor, snapBy } from './snap.ts';
 import { insideSong, playheadBeat } from './stage.ts';
 import type { Gesture, Playback, Stage } from './stage.ts';
 import type { PitchTrack } from './tracks.ts';
@@ -74,12 +75,21 @@ export function pointerDown(stage: Stage, playback: Playback, press: Press, trac
   const withEditor = (next: EditorState, effects: Effect[] = []): Reaction => ({ stage: { ...at, editor: next }, effects });
   const seek = (next: EditorState): Reaction => withEditor(next, [{ do: 'seek', ms: insideSong(editor, msAt(editor, beat)) }]);
   const drag = (before: EditorState, what: GestureStart, effects: Effect[] = []): Reaction => ({
-    stage: { ...at, editor: before, gesture: { ...what, before, start: { x, y }, beat, moved: false } }, effects,
+    stage: { ...at, editor: before, gesture: {
+      ...what, before, start: { x, y }, beat, moved: false, marks: marksFor(stage, playback, before, { ...what, beat }), snapped: null, selection: null,
+    } }, effects,
   });
 
   if (editor.pickMode) {
     const next = picked(editor, view, x);
     return next ? { stage: { ...at, editor: next, view: settle(view, editor, next) }, effects: [] } : { stage: at, effects: [] };
+  }
+
+  const blade = stage.blade && !press.alt && !press.mod && !playback.playing;
+  const cut = blade ? cutAt(stage, playback, press) : null;
+  if (cut) {
+    const next = splitNote(selectNote(editor, cut.id), cut.beat);
+    return { stage: { ...at, editor: next, view: settle(view, editor, next) }, effects: [] };
   }
 
   const hit = hitAt(stage, playback, press, press.mod);
@@ -93,12 +103,22 @@ export function pointerDown(stage: Stage, playback: Playback, press: Press, trac
     case 'loop': return drag(editor, { kind: 'loopEdge', edge: hit.edge });
     case 'playhead': return drag(editor, { kind: 'playhead' }, [{ do: 'scrub', ms: playback.playheadMs }]);
     case 'ruler': {
-      if (!press.shift && !press.mod) return seek(editor);
+      // The playhead comes to the mouse and goes along with it
+      if (!press.shift && !press.mod) return playback.playing ? seek(editor) : drag(editor, { kind: 'playhead' }, [{ do: 'scrub', ms: insideSong(editor, msAt(editor, beat)) }]);
       const started = drag(editor, { kind: 'loop' });
       return { ...started, stage: { ...started.stage, editor: setLoop(editor, beat, beat) } };
     }
   }
-  if (press.alt || playback.playing) return seek(editor);
+  if (playback.playing) return seek(editor);
+  if (press.alt) {
+    // A click only moves the playhead; what is dragged doesn't snap
+    const held = press.mod || stage.blade ? null : pointerDown(stage, playback, { ...press, alt: false }).stage;
+    if (!held?.gesture || held.gesture.kind === 'tone') return seek(editor);
+    const silent = held.gesture.kind === 'notes' ? { ...held.gesture, tone: NaN } : held.gesture;
+    return { stage: { ...held, gesture: { ...silent, selection: editor.selection } }, effects: [] };
+  }
+  // A note too short to cut, or cut there already, stays as it is
+  if (blade) return hit.on === 'note' ? { stage: at, effects: [] } : seek(editor);
 
   const { selection } = editor;
   const pressed = selection.kind === 'cleanup' ? clearSelection(editor) : editor;
@@ -121,7 +141,7 @@ export function pointerDown(stage: Stage, playback: Playback, press: Press, trac
 }
 
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-type GestureStart = Without<Gesture, 'before' | 'start' | 'beat' | 'moved'>;
+type GestureStart = Without<Gesture, 'before' | 'start' | 'beat' | 'moved' | 'marks' | 'snapped' | 'selection'>;
 
 // ──── Move ────
 
@@ -138,14 +158,19 @@ export function pointerMove(stage: Stage, press: Press): Reaction {
   return moved ? dragTo({ ...at, gesture: { ...gesture, moved } }, { ...gesture, moved }, press) : { stage: at, effects: [] };
 }
 
-function dragTo(stage: Stage, gesture: Gesture, { x, y, shift }: Press): Reaction {
+function dragTo(stage: Stage, gesture: Gesture, { x, y, shift, alt }: Press): Reaction {
   const { before } = gesture;
   const range = scrollRange(before);
+  const snaps = stage.snapping && !alt;
   const result = (editor: EditorState, view: Viewport, effects: Effect[] = []): Reaction =>
-    ({ stage: { ...stage, editor, view }, effects });
+    ({ stage: { ...stage, editor, view, gesture: { ...gesture, snapped: snaps ? markUnder(editor, gesture) : null } }, effects });
   // The view goes along first: what is dragged stays under the pointer
   const scrolled = scrollAtEdge(stage.view, x, range);
-  const beats = xToBeat(scrolled, x) - gesture.beat;
+  const moves = (view: Viewport, toX: number) => {
+    const by = xToBeat(view, toX) - gesture.beat;
+    return snaps ? snapBy(gesture, by, view) : by;
+  };
+  const beats = moves(scrolled, x);
   const shown = clamp(x, 1, stage.view.width - 1); // the loop's ends stay on the canvas
 
   switch (gesture.kind) {
@@ -156,7 +181,7 @@ function dragTo(stage: Stage, gesture: Gesture, { x, y, shift }: Press): Reactio
       const tone = note.pitch + pitch;
       const next = result(moveNotes(before, { beats: Math.round(beats), pitch }), scrolled);
       if (tone === gesture.tone || selectedNotes(before).length > 1) return next;
-      return { stage: { ...next.stage, gesture: { ...gesture, tone } }, effects: [{ do: 'tone', pitch: tone }] };
+      return { stage: { ...next.stage, gesture: { ...gesture, tone, snapped: next.stage.gesture!.snapped } }, effects: [{ do: 'tone', pitch: tone }] };
     }
     case 'resize': return result(resizeNote(before, gesture.edge, beats), scrolled);
     case 'boundary': return result(moveBoundary(before, beats), scrolled);
@@ -165,18 +190,21 @@ function dragTo(stage: Stage, gesture: Gesture, { x, y, shift }: Press): Reactio
       const flag = before.flags.find(f => f.id === gesture.id);
       return flag ? result(moveFlag(before, flag.id, flag.beat + beats), scrolled) : { stage, effects: [] };
     }
-    case 'loop': return result(setLoop(before, gesture.beat, xToBeat(scrolled, shown)), scrolled);
+    case 'loop': return result(setLoop(before, gesture.beat, gesture.beat + moves(scrolled, shown)), scrolled);
     case 'loopEdge': {
-      const edge = before.loop?.[gesture.edge === 'start' ? 'startBeat' : 'endBeat'] ?? 0;
-      return result(moveLoopEdge(before, gesture.edge, edge + xToBeat(scrolled, shown) - gesture.beat), scrolled);
+      const edge = (before.loop ?? rangeBeats(before))?.[gesture.edge === 'start' ? 'startBeat' : 'endBeat'] ?? 0;
+      return result(moveLoopEdge(before, gesture.edge, edge + moves(scrolled, shown)), scrolled);
     }
     case 'cleanup': {
-      const ms = msAt(before, xToBeat(stage.view, x)) - msAt(before, gesture.beat);
+      const ms = msAt(before, gesture.beat + moves(stage.view, x)) - msAt(before, gesture.beat);
       const next = moveCleanup(before, gesture.id, gesture.part, ms);
       return result(next, scrollWithRange(stage.view, next, gesture.id, gesture.part, ms));
     }
     case 'downbeat': return { stage: { ...stage, gesture: { ...gesture, by: xToBeat(stage.view, x) - gesture.beat } }, effects: [] };
-    case 'playhead': return { stage, effects: [{ do: 'scrub', ms: insideSong(before, msAt(before, xToBeat(stage.view, x))) }] };
+    case 'playhead': {
+      const beat = gesture.beat + moves(scrolled, clamp(x, 0, stage.view.width));
+      return result(before, scrolled, [{ do: 'scrub', ms: insideSong(before, msAt(before, beat)) }]);
+    }
     case 'box': case 'tone': return { stage, effects: [] };
   }
 }
@@ -198,6 +226,10 @@ export function pointerUp(stage: Stage, press: Press): Reaction {
   const last = pointerMove(stage, press);
   const gesture = last.stage.gesture!;
   const { before } = gesture;
+  if (gesture.selection && !gesture.moved) {
+    const ms = insideSong(before, msAt(before, gesture.beat));
+    return { stage: { ...last.stage, editor: { ...before, selection: gesture.selection }, gesture: null }, effects: [{ do: 'seek', ms }] };
+  }
   let { editor } = last.stage;
   if (gesture.kind === 'notes' && !gesture.moved && selectedNotes(editor).length > 1) {
     editor = selectNote(editor, gesture.id); // a click into a group: only this one
@@ -236,9 +268,9 @@ export const pointerLeave = (stage: Stage): Stage => (stage.pointer && !stage.ge
 // ──── Double click, menu, wheel ────
 
 /** A double click on an empty place selects the note there, or the nearest; its first click has put the playhead there.
- * On a note nothing more happens: the first click has selected it. */
+ * On a note nothing more happens: the first click has selected it, and the app lets its text be written (`lyricAt`). */
 export function doubleClick(stage: Stage, playback: Playback, press: Press): Stage {
-  if (stage.gesture || stage.editor.pickMode || press.mod || hitAt(stage, playback, press).on !== 'empty') return stage;
+  if (stage.gesture || stage.editor.pickMode || stage.blade || press.mod || lyricAt(stage, playback, press) !== null || hitAt(stage, playback, press).on !== 'empty') return stage;
   const beat = playback.playing ? playheadBeat(stage, playback) : xToBeat(stage.view, press.x);
   return { ...stage, editor: selectAtPlayhead(stage.editor, beat) };
 }
@@ -262,12 +294,15 @@ export interface WheelTurn extends Point {
   readonly mod: boolean;
 }
 
+/** A notch of a wheel, about 100, is a quarter closer or further; two fingers on a pad send a few at a time. */
+const WHEEL_ZOOM = 0.0025;
+
 /** With Ctrl the wheel zooms around the pointer, else it scrolls sideways (with Shift also a wheel that only goes up and
  * down). */
 export function wheel(stage: Stage, { x, deltaX, deltaY, shift, mod }: WheelTurn): Stage {
   const range = scrollRange(stage.editor);
   const sideways = deltaX || (shift ? deltaY : 0);
-  const view = mod ? zoomTo(stage.view, stage.view.zoom - deltaY / 100, range, x)
+  const view = mod ? zoomTo(stage.view, stage.view.zoom * Math.exp(-deltaY * WHEEL_ZOOM), range, x)
     : Math.abs(sideways) > 1 ? scrollBy(stage.view, sideways, range) : stage.view;
   return view === stage.view ? stage : { ...stage, view };
 }

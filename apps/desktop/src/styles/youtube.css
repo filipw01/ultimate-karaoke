@@ -4,16 +4,14 @@
   border-color: #7a3a3e;
 }
 
-[data-theme="light"] .card.youtube {
-  background: #fcecec;
-  border-color: #f0b8b8;
-}
-
-.failure {
-  width: 520px;
+.ukc-dialog.failure {
+  width: 32em;
 }
 
 .failure .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   padding: 0 var(--space-4) var(--space-4);
   overflow: auto;
   /* Paths */

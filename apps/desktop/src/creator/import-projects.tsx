@@ -7,6 +7,7 @@ import { commands } from "../bindings";
 import { t } from "../texts";
 import { Dropdown } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
+import { FolderButton } from "./folder-button";
 import { size } from "./setup";
 import { ask, engine } from "./engine";
 import { folders, lookAtQueue, saveFolder } from "./state";
@@ -29,7 +30,8 @@ export function ImportProjects() {
   const [folder, setFolder] = createSignal("");
   const [projects, setProjects] = createSignal<readonly ImportProject[] | undefined>(undefined);
   const [chosen, setChosen] = createSignal<ReadonlySet<string>>(new Set());
-  const [saveIn, setSaveIn] = createSignal(folders()[0]?.path ?? "");
+  const [chosenPlace, setSaveIn] = createSignal<string | undefined>(undefined);
+  const saveIn = () => chosenPlace() ?? folders()[0]?.path ?? "";
   const [plan, setPlan] = createSignal<Plan | undefined>(undefined);
   const [at, setAt] = createSignal<number | undefined>(undefined);
   const [failed, setFailed] = createSignal<ReadonlyMap<string, string>>(new Map());
@@ -95,8 +97,8 @@ export function ImportProjects() {
 
   const close = () => setImportOpen(false);
   return (
-    <Dialog class="import" title={t("import.title")} close={close}>
-      <div class="body">
+    <Dialog class="ukc-dialog import" keep={at() !== undefined} title={t("import.title")} close={close}>
+      <div class="ukc-body">
         <p class="small">{t("import.about")}</p>
         <div class="setting">
           <span class="ellipsis small muted" title={folder()}><bdi>{folder() || t("import.no_folder")}</bdi></span>
@@ -134,7 +136,7 @@ export function ImportProjects() {
         <Show when={todo().some(needsFolder)}>
           <div class="setting">
             <span>{t("import.save_in")}</span>
-            <Show when={folders().length} fallback={<span class="bad">{t("add.no_folder")}</span>}>
+            <Show when={folders().length} fallback={<FolderButton />}>
               <Dropdown width="280px" options={folders().map((f) => ({ value: f.path!, label: f.label }))} value={saveIn()} tip={saveIn()} change={setSaveIn} />
             </Show>
           </div>
@@ -148,7 +150,7 @@ export function ImportProjects() {
         </Show>
         <p class="small">{t("import.one_app")}</p>
       </div>
-      <div class="foot">
+      <div class="ukc-foot">
         <Show when={at() !== undefined}>
           <span class="small">{t("import.copying", at()! + 1, at()! + todo().length)}</span>
         </Show>

@@ -20,6 +20,10 @@ export interface EditorHost {
   /** Plays a YouTube video before it is chosen, sound and picture. Left out: no preview is offered. */
   readonly videoPreview?: VideoPreviewHost;
 
+  /** Addresses of the open song's own video file, for the picture behind the preview; it is played without sound. The first one the web
+   * view can show is taken. Left out, or none of them: the preview has the background or the cover. */
+  songVideo?(): readonly string[];
+
   readonly settings: SettingsStore;
 }
 
@@ -49,7 +53,7 @@ export interface VideoPreview {
 
 export type Direction = 'previous' | 'next';
 
-/** Small texts kept by the app, not by the engine: the toolbar's layout, when backups are made, the microphone, and for each song the flags, the notes and the view. */
+/** Small texts kept by the app, not by the engine: the toolbar's layout, what is open beside the roll, when backups are made, the microphone, and for each song the flags, the notes and the view. */
 export interface SettingsStore {
   read(key: string): Promise<string | null>;
   write(key: string, value: string): Promise<void>;
@@ -60,6 +64,10 @@ export const settingKeys = {
   hiddenTools: 'editor.tools.hidden',
   backups: 'editor.backups',
   voices: 'editor.voices',
+  /** What is open beside the piano roll. */
+  panels: 'editor.panels',
+  /** "off": what is dragged goes beat by beat, past what is near. */
+  snapping: 'editor.snapping',
   flags: (session: string) => `editor.song.${session}.flags`,
   notes: (session: string) => `editor.song.${session}.notes`,
   view: (session: string) => `editor.song.${session}.view`,

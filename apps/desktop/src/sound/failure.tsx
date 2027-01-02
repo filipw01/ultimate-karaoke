@@ -14,7 +14,7 @@ export function FailureOnWindow() {
   return (
     <Show when={failure()} keyed>
       {(failed) => (
-        <Dialog class="failure" title={failed.title} close={() => setFailure(undefined)}>
+        <Dialog class="ukc-dialog failure" title={failed.title} close={() => setFailure(undefined)}>
           <div class="body">
             <For each={failed.reasons}>{(reason) => <p>{reason}</p>}</For>
             <Show when={failed.details}>

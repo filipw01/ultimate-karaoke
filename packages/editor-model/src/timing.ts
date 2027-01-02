@@ -2,7 +2,7 @@
 import { beatOfMs, isBreak, isNote, msOfBeat, regridNotes, requantize } from '@uk/chart';
 import type { ChartElement, Grid } from '@uk/chart';
 import { change, clamp, commit, gridOf, isDuetSong, msAt, refuse } from './state.ts';
-import type { Chart, EditorState, Flag, Loop, Metronome, PickMode } from './state.ts';
+import type { Chart, EditorState, Metronome, PickMode } from './state.ts';
 
 // ──── The visible grid ────
 
@@ -18,15 +18,17 @@ export const snapTo = (beat: number, step: number): number => Math.round(beat / 
 
 // ──── BPM and GAP ────
 
-/** Flags and the loop on another grid: they stay at their moment in the song. */
-export function regridMarkers(
-  { flags, loop }: { flags: readonly Flag[]; loop: Loop | null }, from: Grid, to: Grid,
-): { flags: readonly Flag[]; loop: Loop | null } {
-  if (from.bpm === to.bpm && from.gapMs === to.gapMs) return { flags, loop };
+type Markers = Pick<EditorState, 'flags' | 'loop' | 'range'>;
+
+/** Flags, the loop and the marked range on another grid: they stay at their moment in the song. */
+export function regridMarkers({ flags, loop, range }: Markers, from: Grid, to: Grid): Markers {
+  if (from.bpm === to.bpm && from.gapMs === to.gapMs) return { flags, loop, range };
   const beat = (old: number) => beatOfMs(msOfBeat(old, from), to);
+  const end = (old: number | null) => (old === null ? null : beat(old));
   return {
     flags: flags.map(f => ({ ...f, beat: Math.round(beatOfMs(f.timeMs, to)) })),
     loop: loop && { startBeat: beat(loop.startBeat), endBeat: beat(loop.endBeat) },
+    range: range && { inBeat: end(range.inBeat), outBeat: end(range.outBeat) },
   };
 }
 

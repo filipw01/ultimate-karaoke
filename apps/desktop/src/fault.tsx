@@ -1,5 +1,5 @@
 import { Show, createSignal } from "solid-js";
-import { attempt, info } from "./app-state";
+import { appName, attempt, info } from "./app-state";
 import { commands, events } from "./bindings";
 import { isSinging } from "./party/state";
 import { t } from "./texts";
@@ -35,10 +35,10 @@ export async function startFaults() {
 
 /** Something failed that should not be able to. Not over a song: the window may be the singers' screen. */
 export function FaultOnWindow() {
-  const details = () => `Ultimate Karaoke ${info()?.version}\n${fault()}`;
+  const details = () => `${appName()} ${info()?.version}\n${fault()}`;
   return (
     <Show when={!isSinging() && fault()}>
-      <Dialog class="failure" title={t("bug.title")} close={() => setFault(undefined)}>
+      <Dialog class="ukc-dialog failure" title={t("bug.title")} close={() => setFault(undefined)}>
         <div class="body">
           <p>{t("bug.keeps_running")}</p>
           <details>

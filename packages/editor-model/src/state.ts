@@ -71,6 +71,12 @@ export interface Loop {
   readonly endBeat: number;
 }
 
+/** What I and O have marked. An end that is null is the song's own. It stays when the loop on it is switched off. */
+export interface MarkedRange {
+  readonly inBeat: number | null;
+  readonly outBeat: number | null;
+}
+
 export type Selection =
   | { readonly kind: 'none' }
   /** Notes, or a line break. `primary` is the last one clicked: what a command for one note acts on. */
@@ -119,6 +125,7 @@ export interface EditorState {
   readonly flags: readonly Flag[];
   readonly sessionNotes: string;
   readonly loop: Loop | null;
+  readonly range: MarkedRange | null;
 
   /** In a duet: whose notes can be clicked and changed, and who gets the new ones. */
   readonly activeSinger: Singer;

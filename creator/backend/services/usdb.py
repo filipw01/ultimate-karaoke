@@ -155,17 +155,22 @@ def read_account(path) -> dict:
         return {"username": "", "password": ""}
 
 
+def is_signed_out(path) -> bool:
+    """Whether the user signed out here: then the app doesn't lend its own login again by itself."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8")).get("signed_out") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def write_account(path, username: str, password: str) -> None:
-    """Store the login readable only by the user, or remove it when the username is empty."""
+    """Store the login readable only by the user, or forget it when the username is empty."""
     path = Path(path)
-    if not username:
-        path.unlink(missing_ok=True)
-        return
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-        json.dump({"username": username, "password": password}, file)
+        json.dump({"username": username, "password": password} if username else {"signed_out": True}, file)
     os.replace(temporary, path)
 
 

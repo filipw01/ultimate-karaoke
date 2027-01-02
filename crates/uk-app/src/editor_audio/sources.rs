@@ -89,7 +89,12 @@ impl Drop for SourceFile {
 impl Addresses {
     /// In the order in which the first one that can be read is loaded.
     pub fn each(&self) -> impl Iterator<Item = (Source, &str)> {
-        let all = [(Source::Vocals, &self.vocals), (Source::Edited, &self.edited), (Source::Original, &self.original)];
+        let all = [
+            (Source::Vocals, &self.vocals),
+            (Source::Edited, &self.edited),
+            (Source::Original, &self.original),
+            (Source::Instrumental, &self.instrumental),
+        ];
         all.into_iter().filter_map(|(source, address)| Some((source, address.as_deref()?)))
     }
 }

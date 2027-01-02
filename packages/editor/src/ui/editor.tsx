@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, LIGHT_THEME } from '@uk/editor-view';
+import { DEFAULT_THEME } from '@uk/editor-view';
 import type { Theme } from '@uk/editor-view';
 import { Show, createSignal, onSettled, untrack } from 'solid-js';
 import type { EditorSound } from '../audio.ts';
@@ -14,7 +14,9 @@ import { DownloadDialog } from './downloads.tsx';
 import { Roll } from './roll.tsx';
 import { Toast } from './toast.tsx';
 import { Inspector } from './inspector.tsx';
-import { Toolbar } from './toolbar.tsx';
+import { Preview } from './preview.tsx';
+import { UsdbOffer } from './song.tsx';
+import { SongRow, Transport } from './toolbar.tsx';
 import { Windows } from './windows.tsx';
 
 export interface EditorProps {
@@ -56,7 +58,7 @@ function Song(props: EditorProps) {
       opened = await openSession({ id: props.session, engine: props.engine, audio: props.audio, host: props.host });
       if (closed) return void opened.close({ anyway: true });
       setSession(() => opened);
-      props.handle?.({ save: () => opened!.save(), reload: () => opened!.reload() });
+      props.handle?.({ save: () => (opened!.endLyric(), opened!.save()), reload: () => opened!.reload() });
     } catch (reason) {
       if (!closed) setError(errorText(reason));
     }
@@ -99,17 +101,6 @@ function Song(props: EditorProps) {
 function Open(props: EditorProps & { open: Session }) {
   // The component is made anew for another one
   const session = untrackedSession(props);
-  // A page that is dark around a light editor says so in data-work-theme
-  const palette = () => {
-    const { theme, workTheme } = document.documentElement.dataset;
-    return (workTheme ?? theme) === 'light' ? LIGHT_THEME : DEFAULT_THEME;
-  };
-  const [colors, setColors] = createSignal(palette());
-  onSettled(() => {
-    const observer = new MutationObserver(() => setColors(palette()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-work-theme'] });
-    return () => observer.disconnect();
-  });
   const [state, setState] = createSignal(session.state);
   const frames = new Set<() => void>();
   let canvas!: HTMLCanvasElement;
@@ -119,7 +110,7 @@ function Open(props: EditorProps & { open: Session }) {
   const gone = () => (leaveTo ? props.host.openSong!(leaveTo) : props.host.close());
 
   const context: EditorContext = {
-    session, state, t: (key, ...args) => props.t(key, ...args), theme: () => props.theme ?? colors(),
+    session, state, t: (key, ...args) => props.t(key, ...args), theme: () => props.theme ?? DEFAULT_THEME,
     locale: () => props.language ?? navigator.language,
     mac: /mac/i.test(navigator.platform), focusCanvas,
     leave: to => {
@@ -129,6 +120,7 @@ function Open(props: EditorProps & { open: Session }) {
     neighbours: () => (props.host.openSong && props.host.neighbours?.()) || null,
     processAgain: untrack(() => props.host.processAgain) ? () => void session.save().then(saved => saved && props.host.processAgain!()) : null,
     videoPreview: untrack(() => props.host.videoPreview) ?? null,
+    songVideo: () => props.host.songVideo?.() ?? [],
     onFrame: listener => {
       frames.add(listener);
       return () => frames.delete(listener);
@@ -152,18 +144,17 @@ function Open(props: EditorProps & { open: Session }) {
   });
   return (
     <Context value={context}>
-      {/* A tool pressed with the pointer gives the keyboard back, so Space plays and doesn't press it again */}
-      <div
-        class="uke-top"
-        inert={state().record?.phase === 'recording'}
-        onClick={event => event.detail > 0 && event.target instanceof Element && event.target.closest('button') && !session.state.window
-          && !session.state.find && focusCanvas()}
-        onPointerUp={event => event.target instanceof HTMLInputElement && event.target.type === 'range' && focusCanvas()}
-      >
-        <Toolbar />
-      </div>
+      <SongRow />
+      <Transport />
       <Roll canvas={element => (canvas = element)} onFrame={() => frames.forEach(run => run())} />
-      <Inspector />
+      {/* What USDB has asks for an answer, also where the inspector is closed */}
+      <Show when={state().panels.preview || state().panels.inspector || state().offered.length > 0}>
+        <div class="uke-side">
+          <Show when={state().panels.preview}><Preview /></Show>
+          <Show when={state().offered.length}><UsdbOffer /></Show>
+          <Show when={state().panels.inspector}><Inspector /></Show>
+        </div>
+      </Show>
       <Windows leaveAnyway={() => void session.close({ anyway: true }).then(gone)} />
       <DownloadDialog downloads={session.downloads} t={context.t} language={props.language} />
       <Show when={!state().window}><Toast /></Show>
@@ -177,7 +168,7 @@ const untrackedSession = (props: { open: Session }): Session => props.open;
 function focusOf(target: EventTarget | null): Focus {
   if (!(target instanceof HTMLElement)) return 'page';
   const { keys } = target.dataset;
-  if (keys === 'find' || keys === 'menuText') return keys;
+  if (keys === 'find' || keys === 'menuText' || keys === 'lyric') return keys;
   if (target instanceof HTMLInputElement) return target.type === 'range' ? 'slider' : target.type === 'checkbox' ? 'button' : 'text';
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target.isContentEditable) return 'text';
   return target instanceof HTMLButtonElement ? 'button' : 'page';

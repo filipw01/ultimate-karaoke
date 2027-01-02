@@ -18,7 +18,6 @@ export type EditTableHost = Pick<SongsHost, 'columns' | 'query' | 'changeQuery' 
 export interface EditTableProps {
   readonly page: Page;
   readonly host: EditTableHost;
-  readonly light?: boolean;
   /** Its name, and the way back to the page it belongs to. */
   readonly title: string;
   readonly back: { readonly label: string; readonly run: () => void };
@@ -123,7 +122,7 @@ function Table(props: EditTableProps) {
   };
 
   return (
-    <div class={['ukp-page ukp-edit', { 'ukp-light': !!props.light }]} aria-label={props.title} ref={el => (root = el)} onKeyDown={keys}>
+    <div class="ukp-page ukp-edit" aria-label={props.title} ref={el => (root = el)} onKeyDown={keys}>
       <div class="ukp-search-row">
         <button type="button" class="ukp-pill" data-do="workshop" onClick={() => props.back.run()}><Icon name="back" />{props.back.label}</button>
         <label class="ukp-search">

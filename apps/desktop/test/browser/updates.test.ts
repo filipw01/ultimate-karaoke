@@ -68,3 +68,19 @@ test("download size, estimate, cancellation and retry before installation", { sk
     await page.close();
   }
 });
+
+test("a development version is named as one, a release is not", { skip: !chromium }, async () => {
+  for (const development of [false, true]) {
+    const page = await openApp(chromium!, undefined, !development, development);
+    try {
+      const name = development ? "Ultimate Karaoke Dev" : "Ultimate Karaoke";
+      assert.equal(await page.js('document.querySelector(".tv-kicker").textContent'), name);
+      await page.click('[data-view="settings"]');
+      await page.click('[data-do="about"]');
+      assert.equal(await page.js('document.querySelector(".about strong").textContent'), name);
+      assert.deepEqual(page.complaints, []);
+    } finally {
+      await page.close();
+    }
+  }
+});

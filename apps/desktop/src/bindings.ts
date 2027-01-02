@@ -346,6 +346,7 @@ export type Addresses_Deserialize = {
 	vocals?: string | null,
 	edited?: string | null,
 	original?: string | null,
+	instrumental?: string | null,
 };
 
 /**  Where the engine gives the sources the song has. */
@@ -353,12 +354,15 @@ export type Addresses_Serialize = {
 	vocals: string | null,
 	edited: string | null,
 	original: string | null,
+	instrumental: string | null,
 };
 
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
 export type AppInfo_Deserialize = {
 	version: string,
+	/**  Built from a checkout, not a release. */
+	development: boolean,
 	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
@@ -374,6 +378,8 @@ export type AppInfo_Deserialize = {
 
 export type AppInfo_Serialize = {
 	version: string,
+	/**  Built from a checkout, not a release. */
+	development: boolean,
 	can_update: boolean,
 	languages: Language[],
 	/**  False until the host chose one: the page then uses the system's. */
@@ -1634,7 +1640,6 @@ export type SessionsView_Serialize = {
 
 /**  The settings the interface knows so far. The document has more; they stay as they are. */
 export type Settings = {
-	lightTheme: boolean,
 	tooltips: boolean,
 	columns: Column[],
 	showBroken: boolean,
@@ -1949,8 +1954,8 @@ export type SongbookStatus_Serialize = {
 
 export type SongbookSwitch = "Running" | "Pin" | "Requests" | "AutoStart";
 
-/**  What is heard: the song's vocals, the vocals with the cleanup, or the full mix. */
-export type Source = "vocals" | "edited" | "original";
+/**  What is heard: the song's vocals, the vocals with the cleanup, the full mix, or the music without the voice. */
+export type Source = "vocals" | "edited" | "original" | "instrumental";
 
 /**  What the queue's side needs of the stage. The rest is in [`crate::player::TransportState`]. */
 export type StageView = StageView_Serialize | StageView_Deserialize;

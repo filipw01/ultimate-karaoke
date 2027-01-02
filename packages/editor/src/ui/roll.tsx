@@ -4,9 +4,12 @@ import { runCanvas } from './canvas.ts';
 import type { ShownTip } from './canvas.ts';
 import { useEditor } from './context.ts';
 import { Find } from './find.tsx';
+import { Heads } from './heads.tsx';
+import { RangeChip } from './range.tsx';
 import { playheadBeat } from '@uk/editor-view';
 import { Tool } from './controls.tsx';
 import { ContextMenu } from './menu.tsx';
+import { LyricField } from './lyric.tsx';
 import { RegeneratePanel, VibratoPanel } from './generate.tsx';
 import { DownbeatPanel } from './timing.tsx';
 import { RecordPanel, Countdown } from './voices.tsx';
@@ -22,6 +25,7 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
   onSettled(() => runCanvas({ session, canvas, bar, theme, onFrame: () => props.onFrame(), onTip: setTip }));
   return (
     <>
+      <Heads />
       <div class="uke-roll">
         <canvas
           ref={el => {
@@ -48,10 +52,13 @@ export function Roll(props: { canvas: (element: HTMLCanvasElement) => void; onFr
         <Show when={state().vibrato}>{now => <VibratoPanel now={now()} />}</Show>
         <Show when={state().record}>{now => <RecordPanel now={now()} />}</Show>
         <Show when={state().find}><Find /></Show>
+        <Show when={state().writing}><LyricField /></Show>
         <Show when={state().menu}><ContextMenu /></Show>
       </div>
       <StatusLine />
-      <div class="uke-bar" inert={state().record?.phase === 'recording'} title={t('editor.song_bar')}><canvas ref={el => (bar = el)} /></div>
+      <div class="uke-bar" inert={state().record?.phase === 'recording'}>
+        <canvas ref={el => (bar = el)} tabindex={0} role="slider" aria-label={t('editor.song_bar')} title={t('editor.song_bar')} />
+      </div>
     </>
   );
 }
@@ -81,6 +88,7 @@ function StatusLine() {
           <Tool name={t('editor.deselect')} icon="close" onClick={() => session.deselect()} />
         </span>
       </Show>
+      <RangeChip />
       <Mode />
       <span class="uke-gap" />
       <Show when={(state().singing || state().tracing) && state().record?.phase !== 'recording'}>
@@ -96,7 +104,8 @@ function Mode() {
     const { pickMode, aligning, clipboard } = state().editor;
     if (pickMode) return t(PICKS[pickMode]!);
     if (aligning) return t('editor.aligning');
-    return clipboard && t(clipboard.mode === 'cut' ? 'editor.pasting_cut' : 'editor.pasting_copied', clipboard.notes.length);
+    if (clipboard) return t(clipboard.mode === 'cut' ? 'editor.pasting_cut' : 'editor.pasting_copied', clipboard.notes.length);
+    return state().tool === 'blade' && t('editor.blade_hint');
   });
   return (
     <Show when={text()}>

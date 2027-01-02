@@ -79,7 +79,7 @@ Only builders need these tools. Run from the checkout root.
 brew install uv mpv portaudio ffmpeg ffmpeg@7 sdl3
 tools/setup.sh --check
 tools/setup.sh
-tools/mac/verify.sh local/Ultimate-Karaoke-v0.1.0-arm64.dmg
+tools/mac/verify.sh local/Ultimate-Karaoke-v0.1.0-dev.g<commit>-arm64.dmg
 tools/heavy.sh clang -fobjc-arc -framework AppKit -framework QuartzCore -framework WebKit \
   tools/mac/video-check.m -o local/video-check
 tools/heavy.sh local/video-check
@@ -91,6 +91,11 @@ ownership and cleanup. Full-screen playback still needs a manual check.
 The verifier mounts the DMG read-only, copies the app, ejects the image and checks the signature,
 bundled tools, isolated engine and silent UI with a temporary home. The highest deployment target among
 the native playback libraries sets the minimum macOS version. Check it before announcing a release.
+
+Without a release tag the image holds **Ultimate Karaoke Dev**: an app of its own that installs beside the release.
+Its name is in the Dock, and with its version in the window's title, on the start screen and in About. It does not
+look for updates. Both apps use the same settings and songs, so only one of them runs at a time: opening the second
+shows the first.
 
 ### Publishing Mac updates
 

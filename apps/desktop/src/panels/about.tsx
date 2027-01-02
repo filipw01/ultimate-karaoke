@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onSettled } from "solid-js";
-import { attempt, info, setAboutOpen } from "../app-state";
+import { appName, attempt, info, setAboutOpen } from "../app-state";
 import { commands } from "../bindings";
 import { language, t } from "../texts";
 import { Updates, replacingApp } from "./updates";
@@ -10,9 +10,9 @@ export function About() {
   const [notes, setNotes] = createSignal<readonly string[]>([]);
   onSettled(() => void attempt(commands.whatsNew(language())).then((notes) => notes && setNotes(notes)));
   return (
-    <Dialog class="about" title={t("about.title")} close={() => { if (!replacingApp()) setAboutOpen(false); }}>
+    <Dialog class="ukc-dialog about" title={t("about.title")} close={() => { if (!replacingApp()) setAboutOpen(false); }}>
       <div class="body">
-        <strong>Ultimate Karaoke</strong>
+        <strong>{appName()}</strong>
         <p class="muted">{t("about.version", info()?.version ?? "")}</p>
         <Updates />
         <Show when={notes().length}>

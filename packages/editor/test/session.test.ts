@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { setLoop } from '@uk/editor-model';
+import { WORKSHOP_SIZES, notesBottom } from '@uk/editor-view';
 import { SPEEDS } from '../src/audio.ts';
 import { settingKeys } from '../src/host.ts';
 import { chart, open, pointAt, settle, t } from './helpers.ts';
@@ -29,8 +30,8 @@ describe('opening', () => {
     assert.equal(session.playback.playheadMs, 1000);
     assert.equal(Math.round(-view.scrollX), 100);
     assert.deepEqual([session.state.source, session.state.volume, session.state.saving], ['vocals', 0.8, 'saved']);
-    assert.deepEqual(audio.addresses, { vocals: 'fake://song/vocals', original: 'fake://song/original' });
-    assert.deepEqual(audio.calls, ['open', 'mix vocals 0.8', 'seek 1000', 'peaks vocals']);
+    assert.deepEqual(audio.addresses, { vocals: 'fake://song/vocals', original: 'fake://song/original', instrumental: 'fake://song/instrumental' });
+    assert.deepEqual(audio.calls, ['open', 'mix vocals 0.8', 'seek 1000', 'peaks vocals', 'peaks instrumental']);
     assert.ok(session.peaks);
   });
 
@@ -150,6 +151,59 @@ describe('playing', () => {
     assert.equal(plans(), 3);
   });
 
+  test('the buttons beside Play go from note to note', async () => {
+    const { session } = await open();
+    const at = (go: 1 | -1) => (session.seekNote(go), Math.round(session.playback.playheadMs));
+    assert.deepEqual([at(1), at(1), at(-1), at(-1), at(-1)], [1200, 1600, 1200, 1000, 1000]);
+  });
+
+  test('mute and solo of the vocals and the music say what the sound host plays', async () => {
+    const o = await open();
+    const { session } = o;
+    const mix = () => `${o.audio.mix?.source} ${o.audio.mix?.song}`;
+    const heard = () => [session.isTrackHeard('vocals'), session.isTrackHeard('music')];
+    await settle();
+    assert.equal(session.state.hasMusic, true);
+    assert.deepEqual([mix(), heard()], ['vocals 0.8', [true, false]], 'as it opens: the vocals alone');
+    session.switchTrack('vocals', 'solo');
+    assert.deepEqual([mix(), heard(), session.state.source], ['original 0.8', [true, true], 'original']);
+    session.switchTrack('vocals', 'muted');
+    assert.deepEqual([mix(), heard()], ['instrumental 0.8', [false, true]]);
+    session.switchTrack('music', 'muted');
+    assert.deepEqual([mix(), heard()], ['original 0', [false, false]], 'nothing is heard');
+    session.switchTrack('vocals', 'muted');
+    assert.deepEqual([mix(), heard()], ['vocals 0.8', [true, false]]);
+    session.toggleMuted();
+    assert.deepEqual([mix(), heard()], ['vocals 0', [false, false]], 'everything is muted');
+  });
+
+  test('a song whose music is not there alone: the vocals alone or the whole song', async () => {
+    const o = await open(undefined, ({ audio }) => audio.missing.push('instrumental'));
+    await settle();
+    assert.equal(o.session.state.hasMusic, false);
+    o.session.switchTrack('vocals', 'solo');
+    assert.equal(o.audio.mix?.source, 'original');
+    o.session.switchTrack('music', 'solo');
+    assert.deepEqual([o.audio.mix?.source, o.toast(), o.session.state.tracks.music.solo], ['original', t('editor.no_source'), false]);
+  });
+
+  test('a folded track gives its room to the notes, and is folded in the next song', async () => {
+    const o = await open();
+    await settle();
+    const below = () => o.session.stage.view.below;
+    assert.equal(below(), 44);
+    o.session.foldTrack('music');
+    assert.equal(below(), 20);
+    o.session.foldTrack('vocals');
+    assert.deepEqual([o.session.state.waveform, below()], [0, 40]);
+    o.session.foldTrack('vocals');
+    assert.deepEqual([o.session.state.waveform, below()], [60, 20]);
+    await o.session.close();
+    const again = await open(undefined, ({ settings }) => o.settings.values.forEach((value, key) => settings.values.set(key, value)));
+    await settle();
+    assert.equal(again.session.state.musicShown, false);
+  });
+
   test('without sound a note is silent and nothing is complained about', async () => {
     const o = await open(undefined, ({ audio }) => (audio.failure = 'no device'));
     const before = o.audio.calls.length;
@@ -172,7 +226,7 @@ describe('playing', () => {
 
   test('dragging the loop on the ruler sends it once it changes', async () => {
     const o = await open();
-    o.key('L');
+    o.key('R');
     const before = o.audio.calls.filter(c => c.startsWith('loop')).length;
     press(o, 14, 64);
     o.key('ArrowUp');
@@ -312,6 +366,19 @@ describe('as text', () => {
     assert.match(text(o), /#TITLE:Other/);
   });
 
+  test('the names alone: at once, one after the other, the language only when it changed', async () => {
+    const o = await open();
+    const { song } = o.session.stage.editor;
+    assert.deepEqual(await Promise.all([o.session.rename({ title: 'Other' }), o.session.rename({ artist: 'Ann' }), o.session.rename({ language: 'German' })]), [true, true, true]);
+    assert.deepEqual(o.engine.calls.slice(1), ['metadata Band - Other undefined undefined', 'metadata Ann - Other undefined undefined', 'metadata Ann - Other de ']);
+    assert.deepEqual(o.session.state.editor.song, { ...song, title: 'Other', artist: 'Ann', language: 'German' });
+    assert.equal(await o.session.rename({ title: '' }), false);
+    assert.equal(o.toast(), 'A song needs a title and an artist');
+    Object.assign(o.engine, { updateMetadata: async () => { throw new Error('no disk'); } });
+    assert.equal(await o.session.rename({ title: 'Third' }), false);
+    assert.deepEqual([o.session.state.editor.song.title, o.toast()], ['Other', 'Saving failed: no disk']);
+  });
+
   test('refused: the window stays open and nothing changes', async () => {
     const o = await open();
     o.session.openWindow('text');
@@ -345,6 +412,64 @@ describe('menus, finding, problems', () => {
     assert.deepEqual([o.session.state.menu, o.notes()[3]], [null, '* 12 4 64 Wor_']);
     o.key('Mod+Z');
     assert.equal(o.notes()[3], '* 12 4 64 world_');
+  });
+
+  test('writing on the notes: Tab to the next syllable, each one undo step; Escape takes back only its own', async () => {
+    const o = await open(chart(': 0 4 60 Hel', ': 4 4 62 lo_', '- 9', '* 12 4 64 world', ': 16 4 65 ~_', ': 20 4 65 a_'));
+    const writing = () => o.session.state.writing?.text ?? null;
+    press(o, 2, 60);
+    o.key('Enter');
+    assert.equal(o.key('Enter', 'lyric', { repeat: true }), true);
+    assert.equal(writing(), 'Hel', 'the key that opened it, still held');
+    o.session.typeLyric('Hal');
+    assert.equal(o.key('ArrowLeft', 'lyric'), false);
+    o.key('Tab', 'lyric');
+    assert.deepEqual([writing(), o.notes()[0]], ['lo', ': 0 4 60 Hal']);
+    o.session.typeLyric('li');
+    o.key('Tab', 'lyric');
+    assert.equal(writing(), 'world');
+    o.key('Tab', 'lyric');
+    assert.equal(writing(), 'a', 'past the held note');
+    o.key('Shift+Tab', 'lyric');
+    o.session.typeLyric('nothing');
+    o.key('Escape', 'lyric');
+    const typed = [': 0 4 60 Hal', ': 4 4 62 li_', '- 9', '* 12 4 64 world', ': 16 4 65 ~_', ': 20 4 65 a_'];
+    assert.deepEqual([writing(), o.notes(), o.session.state.editor.history.undo.length], [null, typed, 2]);
+    o.key('Mod+Z');
+    assert.deepEqual(o.notes().slice(0, 2), [': 0 4 60 Hal', ': 4 4 62 lo_']);
+  });
+
+  test('a double click opens it, on the note or its syllable below; a press elsewhere, a command and closing keep what was typed', async () => {
+    for (const end of [(o: Opened) => press(o, 40, 64), (o: Opened) => o.session.run({ do: 'find' }), (o: Opened) => o.session.close()]) {
+      const o = await open();
+      press(o, 14, 64);
+      o.session.pointer.twice(pointAt(o.session, 14, 64));
+      assert.deepEqual(o.session.state.writing, { id: 3, text: 'world' });
+      o.session.pointer.wheel({ ...pointAt(o.session, 14, 64), deltaX: 30, deltaY: 0, shift: false, mod: false });
+      o.session.typeLyric('word');
+      await end(o);
+      assert.deepEqual([o.session.state.writing, o.notes()[3]], [null, '* 12 4 64 word_']);
+    }
+    const o = await open();
+    o.session.resize(1000, 600, WORKSHOP_SIZES);
+    o.session.pointer.twice({ ...pointAt(o.session, 14, 64), y: notesBottom(o.session.stage.view) + 5 });
+    assert.equal(o.session.state.writing?.text, 'world');
+    o.key('Escape', 'lyric');
+    o.session.useTool('blade');
+    o.session.pointer.twice(pointAt(o.session, 14, 64));
+    assert.equal(o.session.state.writing, null, 'the blade only cuts');
+  });
+
+  test('the blade ends with Escape before the selection; snapping is kept for all songs', async () => {
+    const o = await open();
+    o.key('B');
+    press(o, 14, 64);
+    o.key('Escape');
+    assert.deepEqual([o.session.state.tool, o.session.stage.blade, o.session.state.editor.selection.kind], ['select', false, 'notes']);
+    o.key('N');
+    const kept = (await o.settings.read(settingKeys.snapping))!;
+    const again = await open(undefined, ({ settings }) => void settings.write(settingKeys.snapping, kept));
+    assert.deepEqual([again.session.state.snapping, again.session.stage.snapping], [false, false]);
   });
 
   test('a press elsewhere closes it; its entries run commands', async () => {

@@ -23,6 +23,7 @@ export type { Evening, SessionsPageProps } from './ui/sessions-page.tsx';
 export { Question } from './ui/question.tsx';
 export type { QuestionProps } from './ui/question.tsx';
 export { moveByArrows } from './ui/arrows.ts';
+export { jumpByTyping } from './ui/typed.ts';
 export { fades } from './ui/fades.ts';
 export { EditTable } from './library/edit-table.tsx';
 export type { EditTableProps } from './library/edit-table.tsx';

@@ -216,6 +216,7 @@
 .uks-grow { flex: 1; min-width: 0; }
 
 .uks-line { display: flex; align-items: center; gap: 0.6em; min-width: 0; margin: 0; }
+.uks-line > .uks-note { flex: 1; font-size: 0.88em; line-height: 1.25; }
 .uks-line.wrap { flex-wrap: wrap; row-gap: 0.4em; }
 .uks-line .dropdown { flex: 1; min-width: 8em; }
 .uks-keep { white-space: nowrap; }
@@ -280,7 +281,8 @@
   margin: 0 0.4em;
 }
 
-.uks-slider.with-marks { padding-bottom: 2.2em; }
+/* Two lines of marks */
+.uks-slider.with-marks { padding-bottom: 1.55em; }
 
 .uks-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; border-radius: 9em; }
 
@@ -357,7 +359,9 @@
   border: 0;
   background: none;
   padding: 0.25em 0.6em;
-  white-space: nowrap;
+  /* A long answer takes two lines where the row is narrow */
+  min-width: 0;
+  line-height: 1.1;
   cursor: pointer;
 }
 
@@ -439,7 +443,18 @@
 .uks-db { opacity: 0.5; width: 4.4em; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Dropdown, in the window's type */
-.uks-settings .dropdown > button { font: inherit; font-weight: 600; }
+.uks-settings .dropdown > button {
+  height: auto;
+  min-height: 1.9em;
+  padding: 0.2em 0.5em 0.2em 0.75em;
+  border: 0.07em solid var(--uks-field-edge);
+  border-radius: 0.5em;
+  font: inherit;
+  font-weight: 600;
+}
+.uks-settings .dropdown > button .icon { width: 1em; height: 1em; }
+.uks-port { width: 5.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.uks-port:disabled { opacity: 0.5; }
 .uks-settings .dropdown .list { font-size: 1em; }
 
 .uks-setting {

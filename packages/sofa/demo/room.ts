@@ -9,7 +9,7 @@ export function fakeRoom(calls: string[], initial: 'en' | 'pl' = 'en'): RoomPane
     newSongsFor: [], lyricsHiding: 'None', speedRound: false, hideNotes: false, hidePoints: false, gridLines: true,
   });
   const play = async (patch: Partial<GameView>) => { updateGame({ ...game(), ...patch }); };
-  const [video, updateVideo] = createSignal<VideoView>({ lightTheme: false, reduceEffects: false });
+  const [video, updateVideo] = createSignal<VideoView>({ reduceEffects: false });
   const [phones, updatePhones] = createSignal<PhonesView['status']>({
     autoStart: true, isRunning: true, pinEnabled: true, pin: '5214', port: 8080, requestsOpen: true, error: null,
   });

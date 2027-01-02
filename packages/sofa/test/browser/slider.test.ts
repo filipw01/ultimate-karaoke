@@ -139,6 +139,14 @@ describe('in a browser', { skip }, () => {
     await page.js('test.open("' + name + '")');
     await page.js('document.querySelector(".uks-pane").scrollTop = 0');
   }
+  test('letters typed in the list of song languages jump to a name, and Enter chooses it', async () => {
+    await visit('making');
+    await page.click('.uks-pane .dropdown > button');
+    await page.type('norw');
+    assert.equal((await page.js<string>('document.activeElement.textContent')).trim(), 'Norwegian');
+    await page.key('Enter');
+    assert.equal(await page.js('test.room.making.view.language'), 'no');
+  });
   test('Game changes the hiding step and the notes switch', async () => {
     await visit('game');
     await page.click('.uks-pane .uks-step:last-of-type');
@@ -148,15 +156,23 @@ describe('in a browser', { skip }, () => {
   });
   test('Phones locks the port until stopped', async () => {
     await visit('phones');
-    assert.deepEqual(await disabled('.uks-pane'), [true,true]);
+    const isLocked = () => page.js('document.querySelector(".uks-port").disabled');
+    assert.equal(await isLocked(), true);
     await page.click('.uks-pane [role=switch]');
-    await page.click('.uks-pane .uks-step:last-of-type');
-    assert.equal(await page.js('test.room.phones.view.status.port'), 8081);
+    assert.equal(await isLocked(), false);
+    const type = async (text: string) => {
+      await page.click('.uks-port');
+      await page.js(`document.querySelector('.uks-port').select(); document.execCommand('insertText', false, '${text}')`);
+      await page.key('Enter');
+      return page.js('[test.room.phones.view.status.port, document.querySelector(".uks-port").value]');
+    };
+    assert.deepEqual(await type('8081'), [8081, '8081']);
+    assert.deepEqual(await type('80'), [8081, '8081'], 'a system port is not taken');
   });
-  test('Video switches the light theme', async () => {
+  test('Video switches the effects', async () => {
     await visit('video');
     await page.click('.uks-setting:last-child [role=switch]');
-    assert.equal(await page.js('test.room.video.view.lightTheme'), true);
+    assert.equal(await page.js('test.room.video.view.reduceEffects'), true);
   });
   test('Songs disables rescan for disabled folders', async () => {
     await visit('songs');

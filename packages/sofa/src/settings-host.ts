@@ -171,7 +171,7 @@ export interface GameHost {
   changeSettings(change: { gridLines: boolean }): Promise<void>;
   setNewSongsFor(ids: number[]): Promise<void>;
 }
-export interface VideoView { reduceEffects: boolean; lightTheme: boolean }
+export interface VideoView { reduceEffects: boolean }
 export interface VideoHost { changeSettings(change: Partial<VideoView>): Promise<void> }
 export type PhonesView = SongbookView;
 export type PhonesHost = SongbookHost;

@@ -9,7 +9,7 @@ import {
   deleteNotes, insertNote, mergeNote, moveBoundary, moveNotes, nudgeBreak, resizeNote, splitNote,
 } from './edit.ts';
 import { redo, undo } from './history.ts';
-import { clearLoop, deleteFlag, nudgeFlag, toggleLoop } from './markers.ts';
+import { addFlagHere, clearLoop, deleteFlag, markRange, nudgeFlag, toggleLoop } from './markers.ts';
 import { clearSelection, extendSelection, selectAll, selectAtPlayhead, selectNext, setActiveSinger } from './select.ts';
 import { change, endOf, isDuetSong, primaryNote, selectedBreak, selectedNotes } from './state.ts';
 import type { EditorState, PickMode } from './state.ts';
@@ -20,7 +20,7 @@ type Direction = 1 | -1;
 /** Commands that only change the state: `runKey` runs them. */
 export type ModelCommand =
   | { do: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll' | 'selectAtPlayhead' | 'switchSinger' }
-  | { do: 'toggleLoop' | 'clearLoop' | 'toggleAlign' | 'escape' | 'delete' | 'split' | 'newNote' }
+  | { do: 'toggleLoop' | 'clearLoop' | 'markIn' | 'markOut' | 'toggleAlign' | 'escape' | 'delete' | 'split' | 'newNote' | 'addFlag' }
   | { do: 'pickMode'; mode: PickMode }
   | { do: 'move'; beats: number }
   | { do: 'shiftPitch'; semitones: number }
@@ -33,18 +33,30 @@ export type ModelCommand =
 export type ViewCommand =
   | { do: 'togglePlayback' | 'playPitch' | 'save' | 'find' | 'openNoteMenu' | 'askSelectAll' }
   | { do: 'toggleMic' | 'toggleMicTrail' | 'toggleVocalTrace' | 'toggleVocalTraceLines' | 'toggleMidi' | 'toggleMetronome' }
+  /** "Around": what is selected, with a little before and after it. "Whole": the whole song on the screen, and back. */
+  | { do: 'playAround' | 'zoomWhole' | 'zoomIn' | 'zoomOut' }
   | { do: 'seek'; seconds: number }
+  /** The playhead by whole beats. */
+  | { do: 'step'; beats: number }
+  /** J and L: backwards or on, faster with every press. K stops. */
+  | { do: 'shuttle'; direction: Direction | 0 }
   /** To the place `nextPlace` gives. */
   | { do: 'goToPlace'; direction: Direction; all: boolean }
-  | { do: 'scroll'; pixels: number }
   | { do: 'nextMatch'; direction: Direction }
+  /** What a press on a note does: `blade` splits it there. */
+  | { do: 'useTool'; tool: EditTool }
+  | { do: 'toggleSnapping' | 'writeLyric' }
+  /** In the field on a note: to the next or previous syllable. */
+  | { do: 'goToLyric'; direction: Direction }
   | { do: 'tap' | 'stopRecording' | 'rearmRecording' | 'apply' | 'close' };
+
+export type EditTool = 'select' | 'blade';
 
 export type KeyCommand = ModelCommand | ViewCommand;
 
 /** Where keys have a meaning of their own: the canvas, or a window that has the keyboard. */
 export type KeyPlace =
-  | 'editor' | 'tapper' | 'find' | 'noteMenuText' | 'selectAll' | 'vibrato' | 'recordingPreroll' | 'recording';
+  | 'editor' | 'tapper' | 'find' | 'noteMenuText' | 'lyric' | 'selectAll' | 'vibrato' | 'recordingPreroll' | 'recording';
 
 /** What is selected. `note`: exactly one. */
 export type KeySelection = 'cleanup' | 'flag' | 'break' | 'note' | 'notes' | 'none';
@@ -86,13 +98,20 @@ function pitchKeys(modifiers: readonly string[], semitones: number): KeyBinding[
 const inWindow = (place: KeyPlace, keys: string[], command: ViewCommand): KeyBinding =>
   ({ keys, command, place, playing: 'too', group: 'windows' });
 
-/** The first one that fits counts. */
+/** The first one that fits counts. Where DaVinci Resolve has a key for the same thing, it is that one. */
 export const KEY_MAP: readonly KeyBinding[] = [
   // Playback
   { keys: ['Space'], command: { do: 'togglePlayback' }, playing: 'too', group: 'playback' },
-  { keys: ['L', 'Shift+L'], command: { do: 'toggleLoop' }, playing: 'too', group: 'playback' },
-  { keys: ['M'], command: { do: 'toggleMic' }, playing: 'too', group: 'playback' },
-  { keys: ['Shift+M'], command: { do: 'toggleMicTrail' }, playing: 'too', group: 'playback' },
+  { keys: ['J'], command: { do: 'shuttle', direction: -1 }, playing: 'too', group: 'playback' },
+  { keys: ['K'], command: { do: 'shuttle', direction: 0 }, playing: 'too', group: 'playback' },
+  { keys: ['L'], command: { do: 'shuttle', direction: 1 }, playing: 'too', group: 'playback' },
+  { keys: ['R', 'Mod+/'], command: { do: 'toggleLoop' }, playing: 'too', group: 'playback' },
+  { keys: ['I'], command: { do: 'markIn' }, playing: 'too', group: 'playback' },
+  { keys: ['O'], command: { do: 'markOut' }, playing: 'too', group: 'playback' },
+  { keys: ['Alt+X'], command: { do: 'clearLoop' }, playing: 'too', group: 'playback' },
+  { keys: ['/'], command: { do: 'playAround' }, playing: 'too', group: 'playback' },
+  { keys: ['T'], command: { do: 'toggleMic' }, playing: 'too', group: 'playback' },
+  { keys: ['Shift+T'], command: { do: 'toggleMicTrail' }, playing: 'too', group: 'playback' },
   { keys: ['V'], command: { do: 'toggleVocalTrace' }, playing: 'too', group: 'playback' },
   { keys: ['Shift+V'], command: { do: 'toggleVocalTraceLines' }, playing: 'too', group: 'playback' },
   { keys: ['9'], command: { do: 'toggleMidi' }, group: 'playback' },
@@ -108,8 +127,11 @@ export const KEY_MAP: readonly KeyBinding[] = [
   { keys: ['Shift+Period'], command: { do: 'goToPlace', direction: 1, all: true }, playing: 'too', group: 'navigation' },
   { keys: ['Y'], command: { do: 'selectAtPlayhead' }, playing: 'too', group: 'navigation' },
   { keys: ['Mod+F'], command: { do: 'find' }, playing: 'too', group: 'navigation' },
-  ...arrows('', d => ({ do: 'scroll', pixels: d * 48 }), { with: ['none'], group: 'navigation' }),
-  ...arrows('Shift+', d => ({ do: 'scroll', pixels: d * 160 }), { with: ['none'], group: 'navigation' }),
+  { keys: ['Shift+Z'], command: { do: 'zoomWhole' }, playing: 'too', group: 'navigation' },
+  { keys: ['Mod+=', 'Mod++', 'Mod+Shift++'], command: { do: 'zoomIn' }, playing: 'too', group: 'navigation' },
+  { keys: ['Mod+-'], command: { do: 'zoomOut' }, playing: 'too', group: 'navigation' },
+  ...arrows('', d => ({ do: 'step', beats: d }), { with: ['none'], group: 'navigation' }),
+  ...arrows('Shift+', d => ({ do: 'seek', seconds: d }), { with: ['none'], group: 'navigation' }),
 
   // Selecting
   { keys: ['Mod+A'], command: { do: 'askSelectAll' }, duet: true, group: 'selection' },
@@ -134,11 +156,13 @@ export const KEY_MAP: readonly KeyBinding[] = [
   ]),
   { keys: ['Delete', 'Backspace'], command: { do: 'delete' }, with: ['note', 'notes', 'break', 'flag', 'cleanup'], group: 'editing' },
   { keys: ['E', 'Shift+E'], command: { do: 'openNoteMenu' }, with: NOTES, group: 'editing' },
-  { keys: ['S'], command: { do: 'split' }, with: NOTES, group: 'editing' },
-  { keys: ['J'], command: { do: 'merge', direction: 1 }, with: NOTES, group: 'editing' },
-  { keys: ['Shift+J'], command: { do: 'merge', direction: -1 }, with: NOTES, group: 'editing' },
+  { keys: ['S', 'Mod+B'], command: { do: 'split' }, with: NOTES, group: 'editing' },
+  { keys: ['G'], command: { do: 'merge', direction: 1 }, with: NOTES, group: 'editing' },
+  { keys: ['Shift+G'], command: { do: 'merge', direction: -1 }, with: NOTES, group: 'editing' },
   { keys: ['P', 'Shift+P'], command: { do: 'playPitch' }, with: NOTES, group: 'editing' },
-  { keys: ['N'], command: { do: 'newNote' }, group: 'editing' },
+  { keys: ['Enter'], command: { do: 'writeLyric' }, with: NOTES, group: 'editing' },
+  { keys: ['Shift+N'], command: { do: 'newNote' }, group: 'editing' },
+  { keys: ['M'], command: { do: 'addFlag' }, playing: 'too', group: 'editing' },
 
   // Cleanup ranges
   ...arrows('', d => ({ do: 'nudgeCleanup', what: 'range', steps: d }), { with: ['cleanup'], group: 'cleanup' }),
@@ -154,10 +178,15 @@ export const KEY_MAP: readonly KeyBinding[] = [
   { keys: ['Mod+Shift+Z'], command: { do: 'redo' }, group: 'clipboard' },
   { keys: ['Mod+S'], command: { do: 'save' }, playing: 'too', group: 'clipboard' },
 
+  // What the pointer does
+  { keys: ['A'], command: { do: 'useTool', tool: 'select' }, playing: 'too', group: 'tools' },
+  { keys: ['B'], command: { do: 'useTool', tool: 'blade' }, playing: 'too', group: 'tools' },
+  { keys: ['N'], command: { do: 'toggleSnapping' }, playing: 'too', group: 'tools' },
+
   // Picking on the canvas
   { keys: ['Mod+G'], command: { do: 'pickMode', mode: 'gap' }, group: 'tools' },
   { keys: ['Mod+E'], command: { do: 'pickMode', mode: 'end' }, group: 'tools' },
-  { keys: ['Mod+B'], command: { do: 'toggleAlign' }, group: 'tools' },
+  { keys: ['Shift+B'], command: { do: 'toggleAlign' }, group: 'tools' },
 
   // Windows
   inWindow('tapper', ['Enter'], { do: 'tap' }),
@@ -166,6 +195,10 @@ export const KEY_MAP: readonly KeyBinding[] = [
   inWindow('find', ['Shift+Enter'], { do: 'nextMatch', direction: -1 }),
   inWindow('find', ['Escape'], { do: 'close' }),
   inWindow('noteMenuText', ['Enter', 'Escape'], { do: 'close' }),
+  inWindow('lyric', ['Enter'], { do: 'apply' }),
+  inWindow('lyric', ['Tab'], { do: 'goToLyric', direction: 1 }),
+  inWindow('lyric', ['Shift+Tab'], { do: 'goToLyric', direction: -1 }),
+  inWindow('lyric', ['Escape'], { do: 'close' }),
   inWindow('selectAll', ['Enter'], { do: 'apply' }),
   inWindow('selectAll', ['Escape'], { do: 'close' }),
   inWindow('vibrato', ['Escape'], { do: 'close' }),
@@ -191,7 +224,9 @@ const BY_CODE = /^(Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Escape|Delete|Backs
 
 /** "Mod+Shift+Z". */
 export function keyName({ key, code, ctrlKey, metaKey, altKey, shiftKey }: KeyPress): string {
-  const name = BY_CODE.test(code) ? code : key.length === 1 ? key.toUpperCase() : key;
+  // With ⌥ a Mac types a sign in place of the letter
+  const signed = altKey && /^Key[A-Z]$/.test(code) && !/^[a-z]$/i.test(key);
+  const name = BY_CODE.test(code) ? code : signed ? code.slice(3) : key.length === 1 ? key.toUpperCase() : key;
   return `${ctrlKey || metaKey ? 'Mod+' : ''}${altKey ? 'Alt+' : ''}${shiftKey ? 'Shift+' : ''}${name}`;
 }
 
@@ -247,6 +282,8 @@ export function runKey(state: EditorState, command: KeyCommand, context: KeyCont
     case 'switchSinger': return setActiveSinger(state, other(state.activeSinger));
     case 'toggleLoop': return toggleLoop(state, playheadBeat, visible);
     case 'clearLoop': return clearLoop(state);
+    case 'markIn': return markRange(state, 'in', playheadBeat);
+    case 'markOut': return markRange(state, 'out', playheadBeat);
     case 'escape': return escape(state);
     case 'delete': return deleteSelected(state);
     case 'pickMode': return togglePick(state, command.mode);
@@ -260,6 +297,7 @@ export function runKey(state: EditorState, command: KeyCommand, context: KeyCont
     case 'nudgeCleanup': return nudgeCleanup(state, command.what, command.steps * step);
     case 'merge': return mergeNote(state, command.direction);
     case 'split': return splitAtPlayhead(state, playheadBeat);
+    case 'addFlag': return addFlagHere(state, playheadBeat);
     case 'newNote': return hover ? insertNote(state, hover) : state;
     default: return null;
   }

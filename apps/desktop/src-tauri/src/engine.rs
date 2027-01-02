@@ -211,6 +211,7 @@ impl EngineControl {
             }
         });
         *lock(&self.engine) = Some(engine);
+        crate::creator::lend_usdb_login(app, record.port);
         {
             let mut room = lock(&self.room);
             // Another engine: it knows of no pause

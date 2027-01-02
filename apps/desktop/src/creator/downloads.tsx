@@ -1,5 +1,6 @@
 import type { EngineDownload, SongChoices } from "@uk/engine-client";
-import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
+import { type DownloadRow, DownloadRows } from "@uk/editor/download-rows";
+import { Show, createEffect, createMemo, createSignal } from "solid-js";
 import { t } from "../texts";
 import { client } from "./engine";
 import { type StepValues, isUsed } from "./jobs";
@@ -35,28 +36,17 @@ export function Downloads(props: {
   return (
     <Show when={used().length}>
       <div class="downloads">
-        <span class="label">{t("set.downloads")}</span>
-        <Parts parts={used()} />
+        <span class="label">{t("set.downloads")} · {sizeOf(used())}</span>
+        <DownloadRows rows={used().map((part) => rowOf(part))} t={t} />
       </div>
     </Show>
   );
 }
 
-/** Each with its size and its licence. */
-export function Parts(props: { parts: readonly EngineDownload[] }) {
-  return (
-    <ul class="parts-to-get">
-      <For each={props.parts} keyed={(part) => part.id}>
-        {(part) => (
-          <li class="small" data-download={part().id}>
-            {part().name} <span class="muted">· {sizeOf([part()])} · {t("setup.licence", part().licence)}</span>
-            <Show when={part().non_commercial}> <span class="chip wide-chip">{t("setup.non_commercial")}</span></Show>
-          </li>
-        )}
-      </For>
-    </ul>
-  );
-}
+/** With its size and its licence. */
+export const rowOf = (part: EngineDownload, how: Pick<DownloadRow, "state" | "percent" | "error"> = {}): DownloadRow => ({
+  id: part.id, name: part.name, size: sizeOf([part]), licence: part.licence, nonCommercial: part.non_commercial, ...how,
+});
 
 export const sizeOf = (parts: readonly EngineDownload[]) => size(parts.reduce((sum, part) => sum + part.bytes, 0) / 1e6);
 

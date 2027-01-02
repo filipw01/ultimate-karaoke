@@ -49,30 +49,6 @@
   opacity: 0.7;
 }
 
-/* The cards turn light, nothing around them does (docs/ui, rule 23) */
-.ukp-light .ukp-card {
-  --ukp-1: #1a17300d;
-  --ukp-2: #1a17301a;
-  --ukp-3: #1a17302e;
-  --surface-container-low: #f6f4fc;
-  --on-surface: #1a1730;
-  --on-surface-variant: #1a1730c0;
-  --surface-container-high: #1a17302e;
-  --outline-variant: #1a173040;
-  background: #f6f4fc;
-  color: #1a1730;
-  color-scheme: light;
-}
-
-.ukp-light .ukp-card .ukp-pill:is(.on, [aria-pressed="true"]) {
-  background: #1a1730;
-  color: #fff;
-}
-
-.ukp-light .ukp-card :is(button, [tabindex]):focus-visible {
-  outline-color: #1a1730;
-}
-
 .ukp-edit .ukp-table {
   flex: 1;
   min-height: 0;
@@ -111,10 +87,6 @@
   height: 2.6em;
   background: #1c1a28;
   font-weight: 700;
-}
-
-.ukp-light .ukp-table-head {
-  background: #f6f4fc;
 }
 
 .ukp-table-head > * {
@@ -197,11 +169,6 @@
   background: #fff;
   color: #0d0b1a;
   opacity: 1;
-}
-
-.ukp-light .selected .ukp-check i {
-  background: #1a1730;
-  color: #fff;
 }
 
 .selected .ukp-check .icon {

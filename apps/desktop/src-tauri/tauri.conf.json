@@ -8,7 +8,7 @@
     "macOSPrivateApi": true,
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' picture: http://picture.localhost https://i.ytimg.com; connect-src ipc: http://ipc.localhost http://127.0.0.1:*"
+      "csp": "default-src 'self'; img-src 'self' picture: http://picture.localhost https://i.ytimg.com http://127.0.0.1:*; media-src picture: http://picture.localhost http://127.0.0.1:*; connect-src ipc: http://ipc.localhost http://127.0.0.1:*"
     }
   },
   "plugins": { "updater": { "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXkgQkQ2M0IwMUNDRUM2QjU5NgpSV1NXdGNiT0hMQmp2VVpBTW0yR0hXTjcraFg0NTFnczBaMVJYTDk4QU44RlQ3NytqbzBVd3JBVAo=", "requireSignedVersion": true } },

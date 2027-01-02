@@ -1,7 +1,7 @@
 /** CHECK_PART=room, in the private four-receiver house. */
 import { MIC_COLORS, MIC_MARKS, PAGES } from "../../../../packages/sofa/src/settings-host";
 import { chooseLanguage, view } from "../app-state";
-import { all, checkThemes, click, expect, one, picture, press, toPlace, until } from "../check-tools";
+import { all, checkPage, click, expect, one, picture, press, toPlace, until } from "../check-tools";
 import { party } from "../party/state";
 import { audio } from "../sound/audio";
 import { t } from "../texts";
@@ -13,7 +13,7 @@ export async function roomSteps() {
     await picture(language + "-start");
     await toPlace("songs");
     await until("the list", () => !!one(".ukp-song"));
-    await checkThemes(language + "-songs", ".ukp-songs");
+    await checkPage(language + "-songs", ".ukp-songs");
     click(".ukp-song", "a song");
     for (const tab of ["words", "numbers", "file"]) {
       await until(`its ${tab}`, () => !!one(`[data-tab="${tab}"]`));

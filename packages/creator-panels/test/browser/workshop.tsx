@@ -13,7 +13,6 @@ declare global {
 type Scene = 'busy' | 'empty' | 'many' | 'fixing';
 const [scene, setScene] = createSignal<Scene>('busy', { ownedWrite: true });
 const [language, setLanguage] = createSignal<'en' | 'pl'>('en', { ownedWrite: true });
-const [light, setLight] = createSignal(false, { ownedWrite: true });
 const [percent, setPercent] = createSignal(60, { ownedWrite: true });
 const said: string[] = [];
 const T = (en: string, pl: string) => (language() === 'en' ? en : pl);
@@ -63,7 +62,6 @@ const groups = (): PageGroup[] => {
 
 const page = (): WorkshopPageProps => ({
   title: T('Workshop', 'Warsztat'),
-  light: light(),
   groups: groups(),
   make: {
     title: T('Make a song', 'Stwórz piosenkę'),
@@ -94,5 +92,5 @@ render(
   ),
   document.getElementById('app')!,
 );
-globalThis.test = { setScene, setLanguage, setLight, setPercent, said: () => said.splice(0) };
+globalThis.test = { setScene, setLanguage, setPercent, said: () => said.splice(0) };
 globalThis.ready = true;

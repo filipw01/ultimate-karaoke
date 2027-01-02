@@ -40,7 +40,7 @@ const STAND_IN = `
   };`;
 
 /** `pictures`: a folder that stands for the Rust side's `picture://localhost`. */
-function bundled(pictures?: string, updater = false): string {
+function bundled(pictures?: string, updater = false, development = false): string {
   const folder = mkdtempSync(join(tmpdir(), "app-page-"));
   try {
     execFileSync(process.execPath, [join(app, "node_modules/vite/bin/vite.js"), "build", "--outDir", folder, "--emptyOutDir", "--logLevel", "error"], { cwd: app });
@@ -61,14 +61,14 @@ function bundled(pictures?: string, updater = false): string {
     check_app_update: ({previews}) => previews ? {version: "0.1.0-macos.3", notes: ["New release notes"]} : null,
     install_app_update: ({version}) => { window.requested = version; return "Blocked"; },
     app_texts: () => texts("en"), choose_language: ({ code }) => texts(code),
-    // An empty library; a test gives another and tells "library-changed"
-    songs: { revision: 1, rows: [] }, sources: [], marks: [], song_numbers: { plays: {}, ratings: {} },
+    // An empty library with its folder; a test gives another and tells "library-changed"
+    songs: { revision: 1, rows: [] }, sources: [{ id: "local", label: "Songs", path: "/songs", enabled: true, available: true }], marks: [], song_numbers: { plays: {}, ratings: {} },
     query_songs: { revision: 1, order: [], total: 0, filters: {
       ratings: [], ratingTotal: 0, languages: [], languageTotal: 0, genres: [], genreTotal: 0, decades: [], decadeTotal: 0, tags: [], tagTotal: 0, sources: [], sourceTotal: 0,
     } },
     creator_document: { language: null, unfinished: false }, save_creator_document: null,
-    app_info: { can_update: ${updater}, version: "0.1.0-macos.2", languages: [], language_chosen: true, restored: false, memory_gb: 32, check: null,
-      settings: { lightTheme: true, tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
+    app_info: { development: ${development}, can_update: ${updater}, version: "0.1.0-macos.2", languages: [], language_chosen: true, restored: false, memory_gb: 32, check: null,
+      settings: { tooltips: true, columns: [], showBroken: true, showBlacklisted: true, noteBarStyle: "Black", gridLines: true, reduceEffects: true } },
   });
 </script>
 <script type="module">${code.replaceAll("</script", "<\\/script")}</script>
@@ -78,4 +78,4 @@ function bundled(pictures?: string, updater = false): string {
   }
 }
 
-export const openApp = (chromium: string, pictures?: string, updater = false): Promise<OpenPage> => openHtml(chromium, bundled(pictures, updater));
+export const openApp = (chromium: string, pictures?: string, updater = false, development = false): Promise<OpenPage> => openHtml(chromium, bundled(pictures, updater, development));

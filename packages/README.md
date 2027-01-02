@@ -164,6 +164,8 @@ What the app gives:
   <DownloadDialog downloads={downloads} t={t} language={language()} />
   const words = await downloads.withDownloads(() => engine.previewSegment(id, passage)); // asks, downloads, calls again
   ```
+  The list of parts with their state, progress and error is `DownloadRows` (`@uk/editor/download-rows`): an app with a question of
+  its own shows the same rows.
   After a no it throws `DownloadDeclined`: the user knows, so say nothing. `downloads.ask(list)` asks for a list one has already.
 - **Styles**: `tokens.css` and `controls.css` of the app; the editor's own classes begin with `uke-`.
 - **`theme`** (optional): the colours of the piano roll. Without it the roll is dark, also when the app is light.

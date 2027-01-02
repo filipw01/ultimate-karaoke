@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  addCleanup, addFlag, clearLoop, deleteFlag, deleteNotes, findNotes, loopMs, loopRange, moveFlag, moveLoopEdge, nextMatch,
+  addCleanup, addFlag, clearLoop, markRange, rangeBeats, scrollRange, setBpm, deleteFlag, deleteNotes, findNotes, loopMs, loopRange, moveFlag, moveLoopEdge, nextMatch,
   nextPlace, nextProblem, nudgeFlag, setEnd, setLoop, setSessionNotes, setStart, toggleLoop, unsaved,
 } from '../src/index.ts';
 import { open, select, selected, steps } from './helpers.ts';
@@ -47,6 +47,42 @@ describe('the loop', () => {
     assert.deepEqual(toggleLoop(solo, 12.7, view).loop, { startBeat: 12, endBeat: 20 });
     assert.deepEqual(toggleLoop(solo, 200, view).loop, { startBeat: 50, endBeat: 58 });
     assert.equal(toggleLoop(toggleLoop(solo, 12, view), 50, view).loop, null);
+  });
+
+  test('on the marked range, which stays when the loop is off', () => {
+    const marked = markRange(markRange(solo, 'in', 20.3), 'out', 60);
+    const looped = toggleLoop(marked, 0, view);
+    assert.deepEqual([marked.loop, marked.range, looped.loop], [null, { inBeat: 20, outBeat: 60 }, { startBeat: 20, endBeat: 60 }]);
+    const off = toggleLoop(looped, 0, view);
+    assert.deepEqual([off.loop, off.range], [null, marked.range]);
+    assert.deepEqual([clearLoop(off).range, clearLoop(looped).loop, clearLoop(looped).range], [null, null, null]);
+    assert.equal(unsaved(looped).chart || unsaved(looped).local, false);
+  });
+
+  test('I and O: an end that would come before the other one takes its place alone', () => {
+    const marked = markRange(markRange(solo, 'in', 20), 'out', 60);
+    assert.deepEqual(markRange(marked, 'in', 70).range, { inBeat: 70, outBeat: null });
+    assert.deepEqual(markRange(marked, 'out', 20).range, { inBeat: null, outBeat: 20 });
+    assert.deepEqual(rangeBeats(markRange(solo, 'out', 20))!.endBeat, 20);
+    assert.ok(rangeBeats(markRange(solo, 'in', 20))!.endBeat >= scrollRange(solo).to - 1, 'to the end of the song');
+    assert.equal(rangeBeats(solo), null);
+  });
+
+  test('I and O take a loop along', () => {
+    const looped = setLoop(solo, 10, 40);
+    assert.deepEqual([markRange(looped, 'in', 20).loop, markRange(looped, 'out', 30).loop], [{ startBeat: 20, endBeat: 40 }, { startBeat: 10, endBeat: 30 }]);
+  });
+
+  test('the marked range stays at its moment on another grid', () => {
+    const faster = setBpm(markRange(markRange(solo, 'in', 20), 'out', 60), 600);
+    assert.deepEqual(faster.range, { inBeat: 40, outBeat: 120 });
+    assert.deepEqual(setBpm(markRange(solo, 'in', 20), 600).range, { inBeat: 40, outBeat: null });
+  });
+
+  test('an end of the range dragged without a loop', () => {
+    const marked = markRange(solo, 'in', 20);
+    assert.deepEqual(moveLoopEdge(marked, 'start', 30).range, { inBeat: 30, outBeat: null });
+    assert.equal(moveLoopEdge(solo, 'start', 30), solo);
   });
 
   test('dragged on the ruler, in both directions, ten beats at least', () => {

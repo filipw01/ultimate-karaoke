@@ -3,7 +3,7 @@ import { LYRICS_HIDING } from '../audio-host.ts';
 import { useRun } from './context.tsx';
 import { COLUMNS } from '../settings-host.ts';
 import type { RoomPanels } from '../settings-host.ts';
-import { ABOUT, PORT, WORDS, choose, toggle } from '../room.ts';
+import { ABOUT, PORTS, WORDS, choose, portOf, toggle } from '../room.ts';
 import { linear } from '../slider.ts';
 import { usePage } from './context.tsx';
 import { PageHead } from './page-head.tsx';
@@ -45,20 +45,37 @@ export function Video(p: RoomPanels['video']) {
     <PageHead title={t('settings.page.video')} />
     <Box title={t('room.picture')}>
       <SwitchRow name={t('settings.reduce_effects')} hint={t('room.effects')} on={p.view.reduceEffects} change={reduceEffects => p.host.changeSettings({ reduceEffects })} />
-      <SwitchRow name={t('room.theme')} hint={t('room.themeHint')} on={p.view.lightTheme} change={lightTheme => p.host.changeSettings({ lightTheme })} />
     </Box>
   </>;
 }
 
 export function Phones(p: RoomPanels['phones']) {
   const { t } = usePage();
+  const run = useRun();
   const s = () => p.view.status;
   return <>
     <PageHead title={t('settings.page.phones')} />
     <Box title={t('room.service')}>
       <SwitchRow name={t('room.running')} hint={s().error ?? p.view.urls.join(' · ')} on={s().isRunning} change={on => on ? p.host.start() : p.host.stop()} />
       <SwitchRow name={t('songbook.start_app')} on={s().autoStart} change={on => p.host.setAutoStart(on)} />
-      <Range name={t('room.port')} scale={PORT} value={s().port} disabled={s().isRunning} change={port => p.host.setPort(port)} />
+      <Row name={t('room.port')} hint={s().isRunning ? t('room.port_locked') : `${PORTS.min}–${PORTS.max}`}>
+        <input
+          class="uks-input uks-port" type="text" inputmode="numeric" maxlength="5" autocomplete="off" aria-label={t('room.port')} value={String(s().port)} disabled={s().isRunning}
+          onChange={event => {
+            const port = portOf(event.currentTarget.value);
+            if (port !== null && port !== s().port) run(() => p.host.setPort(port));
+            else event.currentTarget.value = String(s().port);
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+            else if (event.key === 'Escape') {
+              event.stopPropagation();
+              event.currentTarget.value = String(s().port);
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      </Row>
     </Box>
     <Box title={t('room.access')}>
       <SwitchRow name={t('songbook.allow_requests')} on={s().requestsOpen} change={on => p.host.setRequestsOpen(on)} />

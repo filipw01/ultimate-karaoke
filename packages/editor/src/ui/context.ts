@@ -22,6 +22,8 @@ export interface EditorContext {
   readonly processAgain: (() => void) | null;
   /** null: the app can't. */
   readonly videoPreview: VideoPreviewHost | null;
+  /** Where the song's own video is; none: the app has none to show. */
+  readonly songVideo: () => readonly string[];
   /** Runs after each drawing of the canvas, for what moves with the playhead. Returns the function that ends it. */
   readonly onFrame: (listener: () => void) => () => void;
   /** The keyboard goes back to the canvas. */

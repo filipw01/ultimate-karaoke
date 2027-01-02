@@ -23,7 +23,8 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
   const open = async (withPreview = true) => {
     await page.js(`test.show(${withPreview})`);
     await wait(200);
-    await page.click(named('Song files'));
+    await page.click('.uke-top ' + named('More'));
+    await page.click('.uke-menu ' + named('Song files'));
     await wait(100);
     if (!(await count('input[placeholder^="Empty"]'))) await page.click('.uke-dialog .toggle');
     await page.click('.uke-dialog form button');
@@ -36,9 +37,9 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
   });
 
   test('an app that cannot play one offers none', async () => {
-    assert.equal(await count(named('Preview')), 4, 'three found, and the address');
+    assert.equal(await count('.uke-dialog ' + named('Preview')), 4, 'three found, and the address');
     await open(false);
-    assert.equal(await count(named('Preview')), 0);
+    assert.equal(await count('.uke-dialog ' + named('Preview')), 0);
   });
 
   test('loading, playing, paused, ended, closed', async () => {
@@ -70,6 +71,11 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
     await page.js(`test.video.loaded(); document.documentElement.toggleAttribute('data-sees-no-video', true)`);
     assert.equal(await page.js(`getComputedStyle(document.querySelector('.uke-video')).backgroundColor`), 'rgb(0, 0, 0)');
     await page.js(`document.documentElement.toggleAttribute('data-sees-no-video', false)`);
+  });
+
+  test('the cover and the background are equally high', async () => {
+    const [cover, background] = await page.js<number[]>(`[...document.querySelectorAll('.uke-pictures .uke-picture')].map(one => one.getBoundingClientRect().height)`);
+    assert.ok(cover! > 100 && Math.abs(cover! - background!) < 1, `${cover} and ${background}`);
   });
 
   test('a jump comes once, when the knob is let go', async () => {
@@ -128,7 +134,8 @@ describe('the preview of a YouTube video, in a browser', { skip: chromium ? fals
     await page.key(' ');
     await wait(200);
     assert.equal(await count('.uke-toolbar ' + named('Pause')), 1);
-    await page.click(named('Song files'));
+    await page.click('.uke-top ' + named('More'));
+    await page.click('.uke-menu ' + named('Song files'));
     await wait(100);
     await page.click('.uke-dialog form button');
     await page.click(VIDEO + named('Preview'));

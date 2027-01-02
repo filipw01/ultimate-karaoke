@@ -25,7 +25,9 @@ NEEDS = {
     "write": ("tempo", "pitch", "align", "notes"),
 }
 
-LYRICS_SOURCES = ("lrclib", "whisper", "youtube", "text", "chart")
+# "usdb": a chart of the song from USDB in place of all that follows, when there is one that fits the recording (the
+# queue's `_wants_usdb`, services/chart_fit.py); otherwise LRCLIB.
+LYRICS_SOURCES = ("usdb", "lrclib", "whisper", "youtube", "text", "chart")
 WHISPER_MODELS = ("fast", "balanced", "large-v3")
 
 PASSAGE_SECONDS = range(2, 31)   # Whisper hears at most 30 s at once
@@ -54,7 +56,7 @@ def default_settings(step: str) -> dict:
     if step == "separate":
         return {"engine": "demucs"}
     if step == "lyrics":
-        return {"source": "lrclib"}
+        return {"source": "usdb"}
     if step == "pitch":
         from services.pitch_detection import configured_engine
         return {"engine": configured_engine()}

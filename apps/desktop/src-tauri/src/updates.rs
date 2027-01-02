@@ -9,7 +9,9 @@ pub struct Offer {
     notes: Vec<String>,
 }
 
-pub fn installed() -> Option<String> {
+/// The version in the package this program runs from. None: started from a build folder or a source installation.
+#[allow(clippy::needless_return)] // The other platforms have a line after it
+fn stamped() -> Option<semver::Version> {
     #[cfg(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
     {
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).ok()?;
@@ -49,10 +51,42 @@ pub fn installed() -> Option<String> {
         };
         let stamp = std::fs::read_to_string(path).ok()?;
         let version = stamp.split_whitespace().next()?.strip_prefix('v')?;
-        return semver::Version::parse(version).ok().map(|v| v.to_string());
+        return semver::Version::parse(version).ok();
     }
     #[cfg(not(any(target_os = "macos", all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
     None
+}
+
+fn is_release(version: &semver::Version) -> bool {
+    version.pre.split('.').next() != Some("dev")
+}
+
+/// The release that is installed, which updates may replace. A development version never is one.
+pub fn installed() -> Option<String> {
+    stamped().filter(is_release).map(|version| version.to_string())
+}
+
+pub fn is_development() -> bool {
+    installed().is_none()
+}
+
+pub fn version() -> String {
+    stamped().map_or_else(|| concat!(env!("CARGO_PKG_VERSION"), "-dev").into(), |version| version.to_string())
+}
+
+/// The window's title: it tells a development version from the installed release.
+pub fn window_title() -> String {
+    if is_development() { format!("Ultimate Karaoke Dev · {}", version()) } else { "Ultimate Karaoke".into() }
+}
+
+#[test]
+fn a_development_version_is_no_release() {
+    let is = |version| is_release(&semver::Version::parse(version).unwrap());
+    assert!(is("0.1.0") && is("0.1.0-macos.3") && is("0.1.0-preview.1"));
+    assert!(!is("0.1.0-dev") && !is("0.1.0-dev.g0a41e4b"));
+    // The tests run from a build folder
+    assert!(is_development());
+    assert_eq!(window_title(), format!("Ultimate Karaoke Dev · {}-dev", env!("CARGO_PKG_VERSION")));
 }
 
 #[tauri::command]

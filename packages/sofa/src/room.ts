@@ -1,6 +1,11 @@
 import { linear } from './slider.ts';
 
-export const PORT = linear({ min: 1024, max: 65535, step: 1, reset: 8080 }, String);
+export const PORTS = { min: 1024, max: 65535 } as const;
+/** The port somebody typed, null if it is none a program may take. */
+export function portOf(text: string): number | null {
+  const port = /^\d+$/.test(text.trim()) ? Number(text) : 0;
+  return port >= PORTS.min && port <= PORTS.max ? port : null;
+}
 export const WORDS = ['sofa.hide_0', 'sofa.hide_1', 'sofa.hide_2', 'sofa.hide_3', 'sofa.hide_4', 'sofa.hide_5'] as const;
 export const ABOUT = ['sofa.hide_0_about', 'sofa.hide_1_about', 'sofa.hide_2_about', 'sofa.hide_3_about', 'sofa.hide_4_about', 'sofa.hide_5_about'] as const;
 

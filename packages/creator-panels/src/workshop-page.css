@@ -1,14 +1,14 @@
 /* The Workshop as a page of the TV (docs/ui/tv-workshop-list.html). 1em is 1.5 % of the screen's width: whoever shows it sets it. In the light
    theme only the cards turn light (docs/ui, rule 23). */
 .ukc-page {
-  --ukc-ink: light-dark(#1a1730, #fff);
-  --ukc-paper: light-dark(#fff, #0d0b1a);
-  --ukc-1: light-dark(#f6f4fc, #ffffff0f);
-  --ukc-2: light-dark(#1a17301a, #ffffff1c);
-  --ukc-3: light-dark(#1a17302e, #ffffff30);
-  --ukc-bad: light-dark(#b3203a, #ff8f9a);
-  --ukc-wait: light-dark(#7a5600, #ffd23f);
-  --ukc-good: light-dark(#0b8a5f, #3ddc97);
+  --ukc-ink: #fff;
+  --ukc-paper: #0d0b1a;
+  --ukc-1: #ffffff0f;
+  --ukc-2: #ffffff1c;
+  --ukc-3: #ffffff30;
+  --ukc-bad: #ff8f9a;
+  --ukc-wait: #ffd23f;
+  --ukc-good: #3ddc97;
   display: grid;
   box-sizing: border-box;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -23,10 +23,6 @@
 
 .ukc-page * {
   box-sizing: border-box;
-}
-
-.ukc-page.ukc-light .ukc-card {
-  color-scheme: light;
 }
 
 .ukc-page .ukc-card {
@@ -166,7 +162,7 @@
 }
 
 .ukc-bar .now {
-  background: linear-gradient(90deg, light-dark(#b98200, #ffd23f) var(--percent), var(--ukc-3) var(--percent));
+  background: linear-gradient(90deg, #ffd23f var(--percent), var(--ukc-3) var(--percent));
 }
 
 .ukc-tag {

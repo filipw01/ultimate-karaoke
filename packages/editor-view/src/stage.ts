@@ -1,6 +1,6 @@
 /** What the canvas shows and what the pointer does to it. The app keeps one `Stage` and replaces it by what the functions return. */
 import { beatAt, downbeatBeat } from '@uk/editor-model';
-import type { EditorState, KeyContext } from '@uk/editor-model';
+import type { EditorState, KeyContext, Selection } from '@uk/editor-model';
 import { stepOf, visibleBeats, xToBeat, yToPitch } from './viewport.ts';
 import type { Point, Viewport } from './viewport.ts';
 
@@ -26,6 +26,11 @@ interface Drag {
   readonly beat: number;
   /** Whether the pointer moved enough to be a drag and not a click. */
   readonly moved: boolean;
+  /** Where what is dragged snaps to, in beats, and where it does right now. */
+  readonly marks: readonly number[];
+  readonly snapped: number | null;
+  /** The press was made with Alt: without a drag it only moves the playhead, and this stays selected. */
+  readonly selection: Selection | null;
 }
 
 export interface Stage {
@@ -34,6 +39,10 @@ export interface Stage {
   readonly gesture: Gesture | null;
   /** Where the pointer is; null outside the canvas. */
   readonly pointer: Point | null;
+  /** The blade: a press on a note splits it. */
+  readonly blade: boolean;
+  /** What is dragged snaps to what is near. */
+  readonly snapping: boolean;
 }
 
 /** What the app's audio says. The view has no clock of its own. */
@@ -44,7 +53,8 @@ export interface Playback {
   readonly metronome: boolean;
 }
 
-export const createStage = (editor: EditorState, view: Viewport): Stage => ({ editor, view, gesture: null, pointer: null });
+export const createStage = (editor: EditorState, view: Viewport): Stage => 
+  ({ editor, view, gesture: null, pointer: null, blade: false, snapping: true });
 
 export const playheadBeat = ({ editor }: Stage, { playheadMs }: Playback): number => beatAt(editor, playheadMs);
 

@@ -95,7 +95,6 @@ pub struct NotCalibrated {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    pub light_theme: bool,
     pub tooltips: bool,
     pub columns: Vec<Column>,
     pub show_broken: bool,
@@ -109,7 +108,6 @@ pub struct Settings {
 impl Settings {
     fn of(document: &AppDocument) -> Self {
         Self {
-            light_theme: document.light_theme,
             tooltips: !document.hide_tooltips,
             columns: document.columns().into_iter().map(Column::of).collect(),
             show_broken: document.show_broken_songs,
@@ -121,7 +119,6 @@ impl Settings {
     }
 
     fn write_to(&self, document: &mut AppDocument) {
-        document.light_theme = self.light_theme;
         document.hide_tooltips = !self.tooltips;
         document.set_columns(&self.columns.iter().filter_map(|c| c.optional()).collect::<Vec<_>>());
         document.show_broken_songs = self.show_broken;
@@ -447,7 +444,7 @@ mod tests {
     fn settings_leave_the_rest_of_the_document_alone() {
         let mut document = AppDocument { language: Some("pl".into()), reduce_effects: true, ..AppDocument::first_start() };
         let mut settings = Settings::of(&document);
-        assert!(settings.light_theme && settings.tooltips && settings.show_broken && settings.show_blacklisted);
+        assert!(settings.tooltips && settings.show_broken && settings.show_blacklisted);
         // Plays and the three of the ratings are kept apart from the others
         assert_eq!(settings.columns.len(), LibraryColumn::DEFAULT_VISIBLE.len() + 4);
         assert!(
@@ -456,12 +453,12 @@ mod tests {
                 .all(|column| settings.columns.contains(column))
         );
 
-        settings.light_theme = false;
+        settings.tooltips = false;
         settings.columns = vec![Column::Artist, Column::Tags, Column::Bpm];
         settings.write_to(&mut document);
         assert_eq!((document.language.as_deref(), document.reduce_effects), (Some("pl"), true));
         assert_eq!(document.visible_columns, Some(vec![LibraryColumn::Artist, LibraryColumn::Bpm]));
-        assert!(document.show_tags_column && !document.light_theme);
+        assert!(document.show_tags_column && document.hide_tooltips);
         assert_eq!(Settings::of(&document).columns, [Column::Artist, Column::Tags, Column::Bpm]);
     }
 }

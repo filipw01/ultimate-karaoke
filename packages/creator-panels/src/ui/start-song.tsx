@@ -51,7 +51,9 @@ function Start(props: StartSongProps) {
   const [ofVideo, setOfVideo] = createSignal<Names | null>(null);
   const [language, setLanguage] = createSignal(props.language ?? page.language.split('-')[0]!);
   const [language2, setLanguage2] = createSignal('');
-  const [folder, setFolder] = createSignal(props.folder ?? props.folders?.[0]?.path ?? '');
+  const [chosenFolder, setFolder] = createSignal<string | null>(null);
+  /** The app's also when it came while this was open. */
+  const folder = () => chosenFolder() ?? props.folder ?? props.folders?.[0]?.path ?? '';
   const [separate, setSeparate] = createSignal(true);
   const [doing, setDoing] = createSignal<{ readonly text: string; readonly percent: number | null } | null>(null);
   const [problem, setProblem] = createSignal<string | null>(null);
@@ -88,7 +90,9 @@ function Start(props: StartSongProps) {
   const missing = createMemo((): TextKey | null => {
     if (chart() && !chart()!.isGood) return null;
     if (!hasAudio()) return chart() ? 'create.need_audio_for_chart' : 'create.need_file';
-    return chart() || isNamed() ? null : 'create.need_names';
+    if (chart()) return null;
+    if (!isNamed()) return 'create.need_names';
+    return props.folders && !folder() ? 'create.need_folder' : null;
   });
 
   /** One job at a time; it can be stopped. */

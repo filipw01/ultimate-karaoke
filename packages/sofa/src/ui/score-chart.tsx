@@ -33,12 +33,7 @@ export function ScoreChart(props: { model: ChartModel; name: string; /** In pixe
       again();
     });
     sizes.observe(canvas);
-    const themes = new MutationObserver(again);
-    themes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => {
-      sizes.disconnect();
-      themes.disconnect();
-    };
+    return () => sizes.disconnect();
   });
   createEffect(() => props.model, () => void setHover(-1));
   createEffect(() => [props.model, box(), hover(), look()] as const, ([model, { width: across, height, scale }, song]) => {

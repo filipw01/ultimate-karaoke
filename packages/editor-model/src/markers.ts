@@ -7,8 +7,9 @@ import type { DoubtPlace } from './doubts.ts';
 import {
   NOTHING, beatAt, change, clamp, isEditable, msAt, selectIds, songBeats,
 } from './state.ts';
-import type { EditorState, Flag, Loop } from './state.ts';
+import type { EditorState, Flag, Loop, MarkedRange } from './state.ts';
 import { beatsPerQuarter, snapTo } from './timing.ts';
+import { scrollRange } from './view.ts';
 
 // ──── Flags ────
 
@@ -20,6 +21,12 @@ export function addFlag(state: EditorState, beat: number, step = 1): EditorState
   return change(state, {
     flags: [...state.flags, flagAt(state, id, snapTo(Math.round(beat), step))], nextId: id + 1, selection: { kind: 'flag', id },
   });
+}
+
+/** M: a flag at the playhead. What is selected stays selected, and two presses at one beat make one flag. */
+export function addFlagHere(state: EditorState, beat: number): EditorState {
+  if (state.flags.some(f => f.beat === Math.round(beat))) return state;
+  return { ...addFlag(state, beat), selection: state.selection };
 }
 
 /** A flag to a beat, inside the song. */
@@ -50,33 +57,59 @@ export function setSessionNotes(state: EditorState, sessionNotes: string): Edito
   return sessionNotes === state.sessionNotes ? state : change(state, { sessionNotes });
 }
 
-// ──── The loop ────
+// ──── The loop and the marked range ────
 
 export const MIN_LOOP_BEATS = 10;
 
-/** L: the loop off, or a new one of a quarter note at the playhead, or in the middle of the view without it there. */
+/** R: the loop off, or on: on the marked range, without one a quarter note at the playhead, or in the middle of the view without it there. */
 export function toggleLoop(state: EditorState, playheadBeat: number, visible: { from: number; to: number }): EditorState {
-  if (state.loop) return clearLoop(state);
+  if (state.loop) return change(state, { loop: null });
+  const marked = rangeBeats(state);
+  if (marked) return change(state, { loop: marked });
   const inView = playheadBeat >= visible.from && playheadBeat <= visible.to;
   const startBeat = Math.floor(inView ? playheadBeat : (visible.from + visible.to) / 2);
   return change(state, { loop: { startBeat, endBeat: startBeat + beatsPerQuarter(state.chart.bpm) } });
 }
 
-/** A loop dragged on the ruler, in either direction. A short one becomes long enough to hold. */
+const rangeOf = ({ startBeat, endBeat }: Loop): MarkedRange => ({ inBeat: startBeat, outBeat: endBeat });
+
+/** I and O: this end of the range at the playhead. The other one stays, unless it would come before it. A loop goes along. */
+export function markRange(state: EditorState, edge: 'in' | 'out', beat: number): EditorState {
+  const { first, last } = songBeats(state);
+  const at = clamp(Math.round(beat), first, last);
+  const { inBeat, outBeat } = (state.loop ? rangeOf(state.loop) : state.range) ?? { inBeat: null, outBeat: null };
+  const range: MarkedRange = edge === 'in' ? { inBeat: at, outBeat: outBeat !== null && outBeat > at ? outBeat : null }
+    : { inBeat: inBeat !== null && inBeat < at ? inBeat : null, outBeat: at };
+  const marked = change(state, { range });
+  return state.loop ? { ...marked, loop: rangeBeats(marked) } : marked;
+}
+
+/** The marked range with the song's beginning or end where nothing is marked. */
+export function rangeBeats(state: EditorState): Loop | null {
+  if (!state.range) return null;
+  const startBeat = state.range.inBeat ?? songBeats(state).first;
+  return { startBeat, endBeat: Math.max(startBeat + 1, state.range.outBeat ?? Math.floor(scrollRange(state).to)) };
+}
+
+/** A loop dragged on the ruler, in either direction. A short one becomes long enough to hold. It is the marked range as well. */
 export function setLoop(state: EditorState, fromBeat: number, toBeat: number): EditorState {
   const startBeat = Math.round(Math.min(fromBeat, toBeat));
   const endBeat = Math.max(Math.round(Math.max(fromBeat, toBeat)), startBeat + MIN_LOOP_BEATS);
-  return change(state, { loop: { startBeat, endBeat } });
+  const loop = { startBeat, endBeat };
+  return change(state, { loop, range: rangeOf(loop) });
 }
 
-/** One end dragged. */
+/** One end dragged, of the loop or of the range without one. */
 export function moveLoopEdge(state: EditorState, edge: 'start' | 'end', beat: number): EditorState {
-  if (!state.loop) return state;
-  const { startBeat, endBeat } = state.loop;
+  const shown = state.loop ?? rangeBeats(state);
+  if (!shown) return state;
+  const { startBeat, endBeat } = shown;
   const to = Math.round(beat);
   const loop: Loop = edge === 'start' ? { startBeat: Math.min(to, endBeat - MIN_LOOP_BEATS), endBeat }
     : { startBeat, endBeat: Math.max(to, startBeat + MIN_LOOP_BEATS) };
-  return loop.startBeat === startBeat && loop.endBeat === endBeat ? state : change(state, { loop });
+  if (loop.startBeat === startBeat && loop.endBeat === endBeat) return state;
+  if (state.loop) return change(state, { loop, range: rangeOf(loop) });
+  return change(state, { range: edge === 'start' ? { ...state.range!, inBeat: loop.startBeat } : { ...state.range!, outBeat: loop.endBeat } });
 }
 
 /** The loop exactly on a cleanup range, as the regenerate window does. */
@@ -84,8 +117,9 @@ export function loopRange(state: EditorState, range: { startMs: number; endMs: n
   return change(state, { loop: { startBeat: beatAt(state, range.startMs), endBeat: beatAt(state, range.endMs) } });
 }
 
+/** The loop and the marked range gone. */
 export function clearLoop(state: EditorState): EditorState {
-  return state.loop ? change(state, { loop: null }) : state;
+  return state.loop || state.range ? change(state, { loop: null, range: null }) : state;
 }
 
 /** The loop in the song, for the audio and the engine; nothing before its start. */

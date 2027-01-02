@@ -36,7 +36,7 @@ source = "betweencheck"
 (settings / "sources.json").write_text(json.dumps({"sources": [
     {"id": source, "type": "LocalFolder", "label": "songs", "path": str(songs), "enabled": True}], "usdbHidden": False}))
 (settings / "app.json").write_text(json.dumps({
-    "lightTheme": True, "nowPlayingHidden": True, "noteBarStyle": "Black", "showRatingsColumn": False, "showLikedColumn": False,
+    "nowPlayingHidden": True, "noteBarStyle": "Black", "showRatingsColumn": False, "showLikedColumn": False,
     "showAccuracyColumn": False, "disableBackgroundMusic": True, "showBrokenSongs": True, "language": "en"}))
 # The one with a voice is not as loud as the noise. What is marked as broken is not played between songs.
 voice = next((songs / "Nobody - Twenty seconds").glob("*.txt"))

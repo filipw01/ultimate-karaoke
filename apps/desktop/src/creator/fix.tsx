@@ -14,7 +14,7 @@ import { agree } from "./fetching";
 import { Lyrics, writeByHand } from "./panels";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Names, jobs, retry, setFixing } from "./state";
-import { lookText, reasonText, shortReason } from "./status";
+import { lookText, reasonText, shortReason, usdbText } from "./status";
 
 const WITH_SETTINGS: readonly ProcessingStep[] = ["separate", "lyrics", "pitch", "align", "notes"];
 
@@ -159,10 +159,14 @@ export function FixSongs(props: { sessions: readonly string[] }) {
               <Show when={!only()}>
                 <span class="ellipsis">{job().name}</span>
               </Show>
-              <input class="text" data-name="artist" placeholder={t("column.artist")} aria-label={t("column.artist")} value={named(job()).artist}
-                onInput={(event) => setName(job(), { artist: event.currentTarget.value })} />
-              <input class="text" data-name="title" placeholder={t("column.title")} aria-label={t("column.title")} value={named(job()).title}
-                onInput={(event) => setName(job(), { title: event.currentTarget.value })} />
+              <label>
+                <span class="label">{t("column.artist")}</span>
+                <input class="text" data-name="artist" value={named(job()).artist} onInput={(event) => setName(job(), { artist: event.currentTarget.value })} />
+              </label>
+              <label>
+                <span class="label">{t("column.title")}</span>
+                <input class="text" data-name="title" value={named(job()).title} onInput={(event) => setName(job(), { title: event.currentTarget.value })} />
+              </label>
             </div>
           )}
         </For>
@@ -290,7 +294,7 @@ function Steps(props: { label: string; steps: [ProcessingStep, number][]; of: nu
   );
 }
 
-const STATE_ICONS = { waiting: "schedule", running: "play", done: "check", failed: "warning" } as const;
+const STATE_ICONS = { waiting: "schedule", running: "play", done: "check", failed: "warning", skipped: "check" } as const;
 
 function One(props: { job: Job }) {
   const log = () => props.job.item.steps.find((step) => step.state === "failed")?.log;
@@ -308,10 +312,11 @@ function One(props: { job: Job }) {
       <Show when={doubtsIn(props.job.item).length > 0}>
         <p class="bad small look">{lookText(doubtsIn(props.job.item))}</p>
       </Show>
+      <Show when={usdbText(props.job.item)}>{(text) => <p class="muted small">{text()}</p>}</Show>
       <ol class="steps">
         <For each={props.job.item.steps} keyed={(step) => step.step}>
           {(step) => (
-            <li class={step().state} data-step={step().step} title={tip(step().reused ? t("fix.was_kept") : undefined)}>
+            <li class={step().state} data-step={step().step} title={tip(step().reused ? t("fix.was_kept") : step().state === "skipped" ? t("fix.was_skipped") : undefined)}>
               <Icon name={STATE_ICONS[step().state]} class="md" />
               <span class="ellipsis">{t(`step.${step().step}`)}</span>
               <span class="muted small">{step().seconds === null ? "" : seconds(step().seconds!)}</span>

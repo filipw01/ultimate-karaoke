@@ -7,7 +7,7 @@ import type {
   Backup, CleanupSegment, DownloadEvent, EditorData, EditorNote, EngineDownload, HeaderEntry, Quality, Queue, QueueItem, SegmentGenerateRequest, SegmentPreviewRequest, SongAssets, SongOutput, SongOutputOptions, StopStream,
   TagsAndDraft, UsdbChart, VibratoRequest, VocalEdit,
 } from '@uk/engine-client';
-import type { Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
+import type { Addresses, AudioPlan, EditorSound, Microphone, MicrophoneMessage, Mix, MixSource, PlaybackMessage, SongRange, Source } from '../src/audio.ts';
 import type { EditorEngine } from '../src/engine.ts';
 import type { SettingsStore, VideoPreview, VideoPreviewHost, VideoPreviewView } from '../src/host.ts';
 
@@ -337,7 +337,7 @@ export interface FakeAudioOptions {
   readonly durationMs: number;
   /** How far ahead its messages are, as with a real sound buffer. */
   readonly latencyMs?: number;
-  readonly peaks?: (source: Source) => Peaks;
+  readonly peaks?: (source: MixSource) => Peaks;
   /** What somebody sings into the microphone while the song plays. */
   readonly voice?: readonly VoiceSample[];
   /** The vocals' pitch, raw and in whole notes. */
@@ -364,6 +364,8 @@ export class FakeAudio implements EditorSound {
   mix: Mix | null = null;
   plan: AudioPlan | null = null;
   addresses: Addresses | null = null;
+  /** What the engine gives no sound for. */
+  missing: MixSource[] = [];
   failure: string | null = null;
   /** What is plugged in. */
   mics: Microphone[] = [{ id: 'left|USB mic', name: 'USB mic', isDefault: true }];
@@ -505,12 +507,13 @@ export class FakeAudio implements EditorSound {
     await this.#call(pitch === null ? 'tone off' : `tone ${pitch}${lengthMs ? ` ${Math.round(lengthMs)}` : ''}`);
   }
 
-  async peaks(source: Source): Promise<Peaks> {
+  async peaks(source: MixSource): Promise<Peaks> {
     await this.#call(`peaks ${source}`);
+    if (this.missing.includes(source)) throw new Error('404');
     return this.#options.peaks?.(source) ?? { values: new Float32Array(16), perSecond: 1 };
   }
 
-  async reload(source: Source): Promise<void> {
+  async reload(source: MixSource): Promise<void> {
     await this.#call(`reload ${source}`);
   }
 

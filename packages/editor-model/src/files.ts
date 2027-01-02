@@ -118,7 +118,7 @@ export function openChart(file: EditorFile, local: LocalNotes = {}): EditorState
       rawTimings: file.syllable_timings ?? [], cleanup,
     },
     song: headers.song, songDurationSec: file.audio_duration || 0,
-    flags: [], sessionNotes: local.sessionNotes ?? '', loop: null,
+    flags: [], sessionNotes: local.sessionNotes ?? '', loop: null, range: null,
     activeSinger: 1, selection: NOTHING, clipboard: null, pickMode: null, aligning: false, lastProblem: null, doubts: [],
     history: { undo: [], redo: [] }, typing: null, revision: 0, saved: { revision: 0, flags: [], sessionNotes: '' },
     nextId, notice: null,
@@ -146,7 +146,7 @@ function readFlags(state: EditorState, json: string | null | undefined): readonl
     })
     .filter(Number.isFinite)
     .map((timeMs, i) => ({ id: state.nextId + i, beat: 0, timeMs }));
-  return regridMarkers({ flags, loop: null }, { bpm: 0, gapMs: 0 }, gridOf(state.chart)).flags;
+  return regridMarkers({ flags, loop: null, range: null }, { bpm: 0, gapMs: 0 }, gridOf(state.chart)).flags;
 }
 
 /** The flags to store, in the format of the files that projects have. */

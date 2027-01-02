@@ -49,7 +49,7 @@ export async function eveningSteps(report: Record<string, unknown>) {
     const restored = () => (party().stage.song ? [party().stage.song!.title, ...titles()] : titles());
     await until("saved queue", () => restored().length === wanted.length);
     expect("songs and order survived", JSON.stringify(restored()) === left);
-    expect("light theme survived", settings().lightTheme);
+    expect("a setting survived", !settings().gridLines);
     expect("pending request survived", !!party().requests[0]?.guest.fromBefore);
     await picture("restarted");
     const start = performance.now();
@@ -83,8 +83,8 @@ export async function eveningSteps(report: Record<string, unknown>) {
   await until("accepted", () => queue().at(-1)?.guest?.name === "Guest");
   await commands.checkRequest(rows().find((song) => song.title === "Party song 33")!.id, "Another guest");
   await library(report);
-  await changeSettings({ lightTheme: true });
+  await changeSettings({ gridLines: false });
   await chooseLanguage("pl");
-  await picture("light-pl");
+  await picture("pl");
   await commands.saveEditorSetting(LEFT, JSON.stringify(titles()));
 }

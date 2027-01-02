@@ -4,8 +4,11 @@ import { tip } from "../app-state";
 import { t } from "../texts";
 import { Icon } from "./icon";
 
-/** A window in the window. The browser keeps the focus inside and gives it back; Escape and a click beside it close. */
-export function Dialog(props: { class: string; title: string; close: () => void; children: JSX.Element }) {
+/**
+ * A window in the window. The browser keeps the focus inside and gives it back; Escape and a click beside it close. `keep`: the
+ * click does not, because something would be lost.
+ */
+export function Dialog(props: { class: string; title: string; keep?: boolean; close: () => void; children: JSX.Element }) {
   let dialog!: HTMLDialogElement;
   let title!: HTMLSpanElement;
   onSettled(() => {
@@ -23,7 +26,7 @@ export function Dialog(props: { class: string; title: string; close: () => void;
         event.preventDefault();
         props.close();
       }}
-      onPointerDown={(event) => event.target === event.currentTarget && props.close()}
+      onPointerDown={(event) => event.target === event.currentTarget && !props.keep && props.close()}
     >
       <div class="head">
         <span class="title ellipsis" tabindex={-1} ref={(el) => (title = el)}>{props.title}</span>

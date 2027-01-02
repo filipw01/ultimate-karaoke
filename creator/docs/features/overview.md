@@ -25,9 +25,10 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Set START and END** — where the game starts and stops playing
 - **Find** (Ctrl/Cmd+F) — search for a syllable
 - **Toolbar layout** — hide the tools you don't need on small screens
-- **Grid alignment** (Ctrl+B) — snap the entire beat grid to match the audio
+- **Grid alignment** (Shift+B) — snap the entire beat grid to match the audio
 - **GAP adjustment** (Ctrl+G) — click any grid line to set the GAP position
 - **BPM tapper** — tap the beat in a modal (click or press Enter) to measure BPM; shows live BPM with apply buttons for 1×–8× multipliers; play/pause and jump-to-GAP controls included; metronome muted while tapper is open
+- **Inspector** — type the selected note's syllable, pitch (`C4` or a number), beat and length, or change all selected notes at once; the song's title, artist and language are in its Song tab and are saved at once (Ctrl+Z leaves them)
 - **Text editor** — edit raw Ultrastar content with live preview
 - **Session notes** — jot down reminders while editing; saved automatically per session and restored next time you open the editor
 - **Flag markers** — place green marker lines anywhere on the canvas (right-click → Add Flag); drag, nudge ±1 beat, or delete via right-click; shown as green ticks on the scrollbar; persisted per session
@@ -69,7 +70,8 @@ What the app can do, in full. The short version is in the [README](../../README.
 - **Session persistence** — projects survive server restarts
 - **Import** — existing charts with their duets, video link and notes kept; USDB's pitches are converted automatically
 - **Drafts and tags on Home** — recent projects and the queue show drafts and tags; the song library has a Tags column and shows only drafts or one tag on request
-- **USDB lookup** — the first time a processed song opens in the editor, its chart on USDB is offered in place of the generated one (needs a USDB account in Settings; see [USDB lookup](usdb-lookup.md))
+- **Charts from USDB** — a new song in the queue gets USDB's chart when its words fit the recording, moved to where the singing starts; that skips most of the work
+- **USDB lookup** — otherwise, the first time a processed song opens in the editor, its chart on USDB is offered in place of the generated one (needs a USDB account in Settings; see [USDB lookup](usdb-lookup.md))
 - **YouTube import** — search for a recording or paste its link to get audio, artist, title and language from the video. Click a result's poster to watch and hear it in the app before choosing it, or open it on YouTube
 
 ## Song files

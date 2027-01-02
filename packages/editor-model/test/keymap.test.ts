@@ -41,7 +41,7 @@ test('key names', () => {
 
 test('every key is written as keyName gives it, and no binding is hidden by one before it', () => {
   const selections = { none: solo, note, notes, break: line, flag, cleanup: range };
-  const names = /^(Mod\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Escape|Delete|Backspace|Comma|Period)$/;
+  const names = /^(Mod\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|Arrow(Left|Right|Up|Down)|Space|Tab|Enter|Escape|Delete|Backspace|Comma|Period|[/=+-])$/;
   for (const binding of KEY_MAP) {
     for (const keys of binding.keys) {
       assert.match(keys, names);
@@ -57,8 +57,8 @@ test('what is selected', () => {
 
 describe('the arrows', () => {
   const table: [EditorState, string, KeyCommand | null][] = [
-    [solo, 'ArrowLeft', { do: 'scroll', pixels: -48 }],
-    [solo, 'Shift+ArrowRight', { do: 'scroll', pixels: 160 }],
+    [solo, 'ArrowLeft', { do: 'step', beats: -1 }],
+    [solo, 'Shift+ArrowRight', { do: 'seek', seconds: 1 }],
     [solo, 'ArrowUp', null],
     [note, 'ArrowLeft', { do: 'move', beats: -1 }],
     [notes, 'Shift+ArrowRight', { do: 'move', beats: 4 }],
@@ -91,8 +91,9 @@ describe('the arrows', () => {
 
 test('while the song plays nothing is edited', () => {
   const allowed = [
-    'Space', 'L', 'Shift+L', 'M', 'Shift+M', 'V', 'Shift+V', 'Y', 'Comma', 'Period', 'Shift+Comma', 'Shift+Period', 'Mod+F', 'Mod+S',
-    'Escape', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight',
+    'Space', 'J', 'K', 'L', 'R', 'Mod+/', 'M', 'T', 'Shift+T', 'V', 'Shift+V', 'Y', 'Comma', 'Period', 'Shift+Comma', 'Shift+Period', 'Mod+F', 'Mod+S',
+    'Escape', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'A', 'B', 'N',
+    'I', 'O', 'Alt+X', '/', 'Shift+Z', 'Mod+=', 'Mod++', 'Mod+Shift++', 'Mod+-',
   ];
   const all = new Set(KEY_MAP.filter(b => !b.place).flatMap(b => b.keys));
   assert.deepEqual([...all].filter(keys => command(note, keys, true)).sort(), allowed.sort());
@@ -101,7 +102,8 @@ test('while the song plays nothing is edited', () => {
 
 test('windows have keys of their own', () => {
   assert.deepEqual(command(note, 'Enter', false, 'tapper'), { do: 'tap' });
-  assert.equal(command(note, 'Enter'), null);
+  assert.deepEqual([command(note, 'Enter'), command(solo, 'Enter')], [{ do: 'writeLyric' }, null]);
+  assert.deepEqual(command(note, 'Shift+Tab', false, 'lyric'), { do: 'goToLyric', direction: -1 });
   assert.equal(command(note, 'Delete', false, 'find'), null);
   assert.deepEqual(command(note, 'Escape', true, 'recording'), { do: 'rearmRecording' });
 });
@@ -115,19 +117,25 @@ describe('running them', () => {
     assert.equal(show(press(notes, 'Alt+Shift+ArrowLeft'))[1], ': 3 5 62 b_');
     assert.deepEqual(selected(press(note, 'Alt+ArrowRight')), [0, 1]);
     assert.deepEqual(selected(press(note, 'Tab')), [1]);
-    assert.equal(show(press(note, 'J'))[0], ': 0 8 60 ab_');
-    assert.equal(show(press(select(solo, 1), 'Shift+J'))[0], ': 0 8 60 ab_');
+    assert.equal(show(press(note, 'G'))[0], ': 0 8 60 ab_');
+    assert.equal(show(press(select(solo, 1), 'Shift+G'))[0], ': 0 8 60 ab_');
     assert.deepEqual(show(press(notes, 'Delete')), ['- 9', ': 12 4 64 c']);
   });
 
-  test('S splits at the playhead inside the note, else in the middle', () => {
-    assert.equal(show(press(note, 'S'))[0], ': 0 1 60 a');
+  test('S and Mod+B split at the playhead inside the note, else in the middle', () => {
+    for (const keys of ['S', 'Mod+B']) assert.equal(show(press(note, keys))[0], ': 0 1 60 a');
     assert.equal(show(press(note, 'S', { playheadBeat: 50 }))[0], ': 0 2 60 a');
   });
 
-  test('N puts a note under the mouse', () => {
-    assert.ok(show(press(solo, 'N', { hover: { beat: 30.2, pitch: 65 } })).includes(': 30 4 65 word_'));
-    assert.equal(press(solo, 'N'), solo);
+  test('M puts one flag at the playhead and leaves the selection', () => {
+    const flagged = press(note, 'M', { playheadBeat: 6.4 });
+    assert.deepEqual([flagged.flags.map(f => f.beat), selected(flagged)], [[6], [0]]);
+    assert.equal(press(flagged, 'M', { playheadBeat: 5.8 }), flagged);
+  });
+
+  test('Shift+N puts a note under the mouse', () => {
+    assert.ok(show(press(solo, 'Shift+N', { hover: { beat: 30.2, pitch: 65 } })).includes(': 30 4 65 word_'));
+    assert.equal(press(solo, 'Shift+N'), solo);
   });
 
   test('flag, line break, cleanup range: the arrows go by grid lines', () => {
@@ -150,11 +158,18 @@ describe('running them', () => {
     assert.deepEqual(selected(press(solo, 'Y')), [0]);
   });
 
+  test('I and O mark at the playhead, Alt+X clears, also what a Mac types for it', () => {
+    const marked = press(press(solo, 'I', { playheadBeat: 20 }), 'O', { playheadBeat: 40 });
+    assert.deepEqual(marked.range, { inBeat: 20, outBeat: 40 });
+    assert.equal(press(marked, 'Alt+X').range, null);
+    assert.equal(keyName({ key: '≈', code: 'KeyX', ctrlKey: false, metaKey: false, altKey: true, shiftKey: false }), 'Alt+X');
+  });
+
   test('loop, picking, grid alignment', () => {
-    assert.deepEqual(press(solo, 'L').loop, { startBeat: 1, endBeat: 9 });
+    assert.deepEqual(press(solo, 'R').loop, { startBeat: 1, endBeat: 9 });
     assert.deepEqual(['Mod+G', 'Mod+E'].map(keys => press(solo, keys).pickMode), ['gap', 'end']);
-    const aligning = press(solo, 'Mod+B');
-    assert.deepEqual([aligning.aligning, press(aligning, 'Mod+B').aligning, escape(aligning).aligning], [true, false, false]);
+    const aligning = press(solo, 'Shift+B');
+    assert.deepEqual([aligning.aligning, press(aligning, 'Shift+B').aligning, escape(aligning).aligning], [true, false, false]);
   });
 
   test('Escape ends one thing after the other', () => {
@@ -170,7 +185,7 @@ describe('running them', () => {
   });
 
   test('what the view has to do is left to it', () => {
-    for (const keys of ['Space', 'Comma', 'Mod+S', 'Mod+F', 'E', 'P', 'M', 'V', '9', '0']) {
+    for (const keys of ['Space', 'Comma', 'Mod+S', 'Mod+F', 'E', 'P', 'T', 'J', 'K', 'L', 'V', '9', '0']) {
       assert.equal(runKey(note, command(note, keys)!, context), null);
     }
   });
@@ -184,7 +199,8 @@ test('every shortcut of creator/docs/features/shortcuts.md is in the map', () =>
     .filter(keys => !/click|drag/i.test(keys))
     .flatMap(keys => {
       const parts = keys.replace('Ctrl/Cmd', 'Mod').replace('Option', 'Alt').split('+');
-      const keysAtEnd = parts.pop()!.split(/ ?\/ ?/);
+      const last = parts.pop()!;
+      const keysAtEnd = last === '/' ? [last] : last.split(/ ?\/ ?/);
       const modifiers = ['Mod', 'Alt', 'Shift'].filter(m => parts.includes(m)).map(m => `${m}+`).join('');
       return keysAtEnd.map(key => `${modifiers}${arrow[key] ?? key}`);
     });

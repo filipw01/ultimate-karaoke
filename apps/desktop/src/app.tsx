@@ -1,7 +1,7 @@
 import { Show, createEffect, onSettled } from "solid-js";
-import { aboutOpen, attempt, openSettings, setView, view, workshop, workshopTheme } from "./app-state";
+import { aboutOpen, attempt, openSettings, setView, view, workshop } from "./app-state";
 import { commands } from "./bindings";
-import { Creator, CreatorPage, coversTable } from "./creator/creator";
+import { Creator, CreatorPage, coversTable, editorFills } from "./creator/creator";
 import { Fetching } from "./creator/fetching";
 import { WorkshopPage } from "./creator/panel";
 import { AllSongs } from "./creator/table";
@@ -29,6 +29,7 @@ import { SongsHere } from "./library/place";
 import { ConfirmLoad, WhoSings } from "./party/who";
 import { FaultOnWindow } from "./fault";
 import { About } from "./panels/about";
+import { FirstFolder } from "./panels/first-folder";
 import { FirstLanguage } from "./panels/first-language";
 import { EndEvening, RemoveSession, RemoveSinger, SessionsPage } from "./panels/sessions";
 import { CodeOnWindow } from "./panels/songbook";
@@ -84,7 +85,7 @@ export function App() {
   });
   return (
     <div class="app" data-view={view()} data-held={held() ? "true" : undefined}>
-      <Shell>
+      <Shell filled={editorFills()}>
         <Show when={view() === "sing"}>
           <Tv />
         </Show>
@@ -100,8 +101,7 @@ export function App() {
         </Show>
       </Shell>
 
-      {/* The Workshop's windows are as light as its place */}
-      <div class="workshop-windows" data-theme={workshopTheme()}>
+      <div class="workshop-windows" data-theme="dark">
         <Creator />
         <Show when={menu()} keyed>
           {(open) => <SongMenu song={open.song} x={open.x} y={open.y} />}
@@ -118,6 +118,7 @@ export function App() {
       <RemoveSession />
       <FailureOnWindow />
       <FaultOnWindow />
+      <FirstFolder />
       <FirstLanguage />
       <CodeOnWindow />
       <Toasts />
@@ -138,7 +139,7 @@ function WorkshopPlace() {
     return true;
   });
   return (
-    <div class="workshop-place" data-theme={workshopTheme()} style={{ display: view() === "workshop" ? "" : "none" }}>
+    <div class="workshop-place" data-theme="dark" style={{ display: view() === "workshop" ? "" : "none" }}>
       {/* Not while the songs' table is open in its place: it would push the table below the window */}
       <div class="workshop-frame" style={{ display: !browsing() || coversTable() ? "flex" : "none" }}>
         <Show when={workshop() && !coversTable() && !browsing()}>

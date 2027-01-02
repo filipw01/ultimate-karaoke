@@ -109,7 +109,7 @@ describe('the places of the TV, in a browser', { skip: chromium ? false : 'there
       await page.key('ArrowDown');
       assert.equal(await focused(), '2');
       await wait();
-      assert.match(await text('.ukp-one h2'), /^Saturday, 12 December$/);
+      assert.match(await text('.ukp-one h2'), /^Saturday, 12 December( 2026)?$/);
       assert.match(await text('.ukp-one header p'), /^18:50 – 23:50 · 11 songs$/);
       assert.equal(await page.js('document.querySelectorAll(".ukp-sung li").length'), 11);
       await page.click('[data-do="remove-session"]');

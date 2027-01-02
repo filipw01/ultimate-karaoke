@@ -101,7 +101,8 @@
   text-overflow: ellipsis;
 }
 
-.shell :is(.places, .foot, .pill, .round) .icon,
+.shell :is(.places, .pill, .round) .icon,
+.shell > .foot .icon,
 .shell .round .icon {
   flex: none;
   width: 1.25em;
@@ -110,7 +111,8 @@
 }
 
 /* Where the keyboard is: the same ring on everything */
-.shell :is(.places button, .pill, .round, .foot .toggle, .tv-chip):focus-visible {
+.shell :is(.places button, .pill, .round, .tv-chip):focus-visible,
+.shell > .foot .toggle:focus-visible {
   outline: 0.16em solid #fff;
   outline-offset: 0.16em;
 }
@@ -125,7 +127,21 @@
   min-width: 0;
 }
 
-.foot {
+/* The note editor has the whole window; closing it brings the row and the foot back */
+.shell[data-filled] > :is(.places, .foot) {
+  display: none;
+}
+
+.shell[data-filled] > .place {
+  inset: 0;
+}
+
+.shell[data-filled] .workshop-place {
+  border-radius: 0;
+}
+
+/* Only this one: a window in a page may have a `.foot` of its own */
+.shell > .foot {
   position: absolute;
   z-index: 2;
   left: 3em;
@@ -175,7 +191,7 @@
 }
 
 /* There for the keyboard, not to be seen and not to be hit */
-.foot [data-away][data-do="end-evening"]:not(:focus-visible) {
+.shell > .foot [data-away][data-do="end-evening"]:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
 }
@@ -204,7 +220,7 @@
   font-weight: 700;
 }
 
-.foot .toggle {
+.shell > .foot .toggle {
   position: relative;
   width: 2.1em;
   height: 1.2em;
@@ -214,11 +230,11 @@
   font-size: 1em;
 }
 
-.foot .toggle[aria-checked="true"] {
+.shell > .foot .toggle[aria-checked="true"] {
   background: #3ddc97;
 }
 
-.foot .toggle::after {
+.shell > .foot .toggle::after {
   content: "";
   position: absolute;
   inset: 0.16em auto auto 0.16em;
@@ -229,7 +245,7 @@
   translate: none;
 }
 
-.foot .toggle[aria-checked="true"]::after {
+.shell > .foot .toggle[aria-checked="true"]::after {
   left: 1.06em;
 }
 
@@ -273,26 +289,47 @@
   background: var(--w3);
 }
 
-/* Messages stand in a strip of their own above the foot where one works: the page gets lower for them */
+/* Messages stand in a row of their own above the foot where one works: the page gets lower for them */
 .app .toasts:not(.during-song) {
+  --notice-size: max(13px, 0.64 * var(--tv-size));
   left: calc(3 * var(--tv-size));
   bottom: calc(4.1 * var(--tv-size));
+  width: min(40em, 100vw - 6 * var(--tv-size));
+  font-size: var(--notice-size);
+}
+
+.app .toasts:not(.during-song) .toast {
+  > .icon {
+    width: 1.4em;
+    height: 1.4em;
+  }
+
+  .icon-button {
+    width: 2em;
+    height: 2em;
+  }
+
+  .icon-button .icon {
+    width: 1.15em;
+    height: 1.15em;
+  }
 }
 
 .app:is([data-view="songs"], [data-view="workshop"]):has(> .toasts:not(.during-song) .toast) {
-  --notice-height: 64px;
+  --notice-size: max(13px, 0.64 * var(--tv-size));
+  --notice-height: calc(4.6 * var(--notice-size));
 
   /* A line more for its details, one for its buttons; opened, the details are read in place */
   &:has(> .toasts .toast-details) {
-    --notice-height: 92px;
+    --notice-height: calc(6.3 * var(--notice-size));
   }
 
   &:has(> .toasts .row-of-buttons) {
-    --notice-height: 116px;
+    --notice-height: calc(7.6 * var(--notice-size));
   }
 
   &:has(> .toasts [open]) {
-    --notice-height: 200px;
+    --notice-height: calc(14 * var(--notice-size));
   }
 
   .place {
@@ -304,19 +341,22 @@
     width: auto;
     height: var(--notice-height);
     display: flex;
+    align-items: flex-end;
+    gap: 0.7em;
     overflow: auto;
-    border-radius: 14px;
-    background: #1c1930;
+    scrollbar-width: thin;
   }
 
   .toast {
-    border: 0;
-    border-radius: 0;
-    flex: 1 0 min(460px, 100%);
-    min-height: min-content;
-    align-self: flex-start;
+    flex: 0 1 auto;
+    min-width: min(24em, 100%);
+    max-width: 44em;
+    max-height: 100%;
+    overflow: auto;
     align-items: center;
-    padding: 8px 12px;
+    padding: 0.6em 0.9em;
+    border-radius: 1em;
+    line-height: 1.35;
     box-shadow: none;
   }
 }
@@ -333,10 +373,6 @@
 
 .workshop-place {
   color-scheme: dark;
-}
-
-.workshop-place[data-theme="light"] {
-  color-scheme: light;
 }
 
 .workshop-windows {

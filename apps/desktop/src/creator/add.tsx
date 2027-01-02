@@ -6,12 +6,13 @@ import { rows, sourceLabel } from "../library/state";
 import { t } from "../texts";
 import { Dropdown, Toggle } from "../ui/controls";
 import { Dialog } from "../ui/dialog";
+import { FolderButton } from "./folder-button";
 import { Icon } from "../ui/icon";
 import { ask, ensureEngine, reasonFor } from "./engine";
 import { type StepValues, linksIn, withWhisper } from "./jobs";
 import { Downloads, sizeOf } from "./downloads";
 import { agree, withOffer } from "./fetching";
-import { Videos, setStartOpen } from "./panels";
+import { Videos, YouTubeWaiting, search as searchYouTube, startOwnFiles } from "./panels";
 import { LanguageField, StepFields } from "./settings-fields";
 import { type Added, type Order, addOpen, folders, inside, openAdd, queueSongs, rememberLanguage, startLanguage, wordsToFind } from "./state";
 
@@ -32,9 +33,12 @@ export function AddSongs() {
   const [text, setText] = createSignal(wordsToFind());
   const [found, setFound] = createSignal<readonly YouTubeVideo[] | undefined>(undefined);
   const [searching, setSearching] = createSignal(false);
+  const [problem, setProblem] = createSignal<string | undefined>(undefined);
   const [songLanguage, setSongLanguage] = createSignal(startLanguage());
   const [secondLanguage, setSecondLanguage] = createSignal("");
-  const [folder, setFolder] = createSignal(folders()[0]?.path ?? "");
+  const [chosenFolder, setFolder] = createSignal<string | undefined>(undefined);
+  /** The first one also when it came while this was open. */
+  const folder = () => chosenFolder() ?? folders()[0]?.path ?? "";
   const [settings, setSettings] = createSignal<StepSettingsChanges>({});
   const [replaceDone, setReplaceDone] = createSignal(false);
   const [toGet, setToGet] = createSignal<readonly EngineDownload[]>([]);
@@ -87,10 +91,17 @@ export function AddSongs() {
     const words = text().trim();
     if (!words || searching()) return;
     setSearching(true);
-    const answer = await ask((engine) => engine.searchYouTube(words));
+    setProblem(undefined);
+    const answer = await searchYouTube(words);
     setSearching(false);
-    if (answer && text().trim() === words) setFound(answer.results);
+    if (!answer || text().trim() !== words) return;
+    if ("problem" in answer) setProblem(answer.problem);
+    else setFound(answer.videos);
   };
+
+  const linkTo = (video: YouTubeVideo) => linksIn(video.url)[0] ?? video.url;
+  const isTaken = (video: YouTubeVideo) => entries().some((e) => e.kind === "link" && e.url === linkTo(video));
+  const isLooking = () => searching() || found() !== undefined || hits().length > 0;
 
   const hits = createMemo(() => {
     const words = text().trim().toLowerCase().split(/\s+/);
@@ -121,141 +132,162 @@ export function AddSongs() {
   };
 
   return (
-    <Dialog class="add-songs" title={t("add.title")} close={close}>
+    <Dialog class="ukc-dialog add-songs" title={t("add.title")} keep={entries().length > 0} close={close}>
       <div class="body">
-        <div class="drop">
-          <Icon name="note" />
-          <span>{t("add.drop")}</span>
-          <button type="button" class="button" onClick={() => void attempt(commands.chooseAudio(t("add.choose_files"), false)).then(addFiles)}>
-            {t("add.choose_files")}
-          </button>
-          <button type="button" class="button" onClick={() => void attempt(commands.chooseAudio(t("add.choose_folder"), true)).then(addFiles)}>
-            {t("add.choose_folder")}
-          </button>
-        </div>
-        <div>
-          <button type="button" class="button plain" data-do="own-files" title={tip(t("create.start_about"))} onClick={() => (close(), setStartOpen(true))}>
+        <div class="find">
+          <div class="setting ukc-find">
+            <Icon name="search" />
+            <input
+              class="text wide"
+              placeholder={t("add.search_or_paste")}
+              aria-label={t("add.search_or_paste")}
+              data-do="find"
+              autofocus
+              spellcheck={false}
+              value={text()}
+              onInput={(event) => onText(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.isComposing) return;
+                event.preventDefault();
+                void search();
+              }}
+            />
+            <button type="button" class="button on" disabled={!text().trim() || searching()} onClick={() => void search()}>
+              {t(searching() ? "add.searching" : "add.search_youtube")}
+            </button>
+          </div>
+          <Show when={problem()}>{(why) => <p class="bad" role="alert">{why()}</p>}</Show>
+          <Show when={isLooking()}>
+            <div class="results">
+              <Show when={hits().length}>
+                <span class="label">{t("add.in_library")}</span>
+                <div class="hits">
+                  <For each={hits()} keyed={(song) => song.id}>
+                    {(song) => (
+                      <button type="button" onClick={() => add([{ kind: "song", song: song() }])}>
+                        <Icon name="refresh" class="md" />
+                        <span class="ellipsis">{song().artist} – {song().title}</span>
+                        <span class="muted small">{sourceLabel(song())}</span>
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
+              <Show when={searching() || found()}><span class="label">YouTube</span></Show>
+              <Show when={searching()}><YouTubeWaiting text={t("add.searching")} /></Show>
+              <Show when={!searching() && found()}>
+                {(videos) => <Videos videos={videos()} isTaken={isTaken} choose={(video) => add([{ kind: "link", url: linkTo(video) }])} />}
+              </Show>
+            </div>
+          </Show>
+          <div class={["drop", { slim: isLooking() }]}>
+            <Icon name="note" />
+            <span class="two-lines">
+              <b>{t("add.drop")}</b>
+              <Show when={!isLooking()}><span class="small muted">{t("add.files_about")}</span></Show>
+            </span>
+            <span class="ways">
+              <button type="button" class="button" onClick={() => void attempt(commands.chooseAudio(t("add.choose_files"), false)).then(addFiles)}>
+                {t("add.choose_files")}
+              </button>
+              <button type="button" class="button" onClick={() => void attempt(commands.chooseAudio(t("add.choose_folder"), true)).then(addFiles)}>
+                {t("add.choose_folder")}
+              </button>
+            </span>
+          </div>
+          <button type="button" class="other-way small" data-do="own-files" title={tip(t("create.start_about"))} onClick={() => (close(), startOwnFiles())}>
             {t("add.own_files")}
           </button>
         </div>
 
-        <div class="setting">
-          <input
-            class="text wide"
-            placeholder={t("add.search_or_paste")}
-            data-do="find"
-            autofocus={wordsToFind() !== ""}
-            spellcheck={false}
-            value={text()}
-            onInput={(event) => onText(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.isComposing) return;
-              event.preventDefault();
-              void search();
-            }}
-          />
-          <button type="button" class="button" disabled={!text().trim() || searching()} onClick={() => void search()}>
-            <Icon name="youtube" class="md" />
-            {t(searching() ? "add.searching" : "add.search_youtube")}
-          </button>
-        </div>
-        <Show when={hits().length}>
-          <span class="label">{t("add.in_library")}</span>
-          <div class="hits">
-            <For each={hits()} keyed={(song) => song.id}>
-              {(song) => (
-                <button type="button" onClick={() => add([{ kind: "song", song: song() }])}>
-                  <Icon name="refresh" class="md" />
-                  <span class="ellipsis">{song().artist} – {song().title}</span>
-                  <span class="muted small">{sourceLabel(song())}</span>
-                </button>
-              )}
-            </For>
-          </div>
-        </Show>
-        <Show when={found()}>
-          {(videos) => (
-            <>
-              <span class="label">YouTube</span>
-              <Videos videos={videos()} choose={(video) => add([{ kind: "link", url: linksIn(video.url)[0] ?? video.url }])} />
-            </>
-          )}
-        </Show>
-
-        <Show when={entries().length}>
+        <div class="chosen">
           <span class="label">{t("add.chosen", entries().length)}</span>
-          <div class="entries">
-            <For each={entries()} keyed={(entry) => entry.id}>
-              {(entry) => (
-                <div class="entry">
-                  <Switch>
-                    <Match when={asFile(entry())}>
-                      {(file) => (
-                        <>
-                          <Icon name="note" class="md" />
-                          <span class="ellipsis" title={file().path}>{file().name}</span>
-                        </>
-                      )}
-                    </Match>
-                    <Match when={asSong(entry())}>
-                      {(again) => (
-                        <>
-                          <Icon name="refresh" class="md" />
-                          <span class="ellipsis">{again().song.artist} – {again().song.title}</span>
-                        </>
-                      )}
-                    </Match>
-                    <Match when={asLink(entry())}>
-                      {(link) => (
-                        <>
-                          <Icon name="youtube" class="md" />
-                          <Show when={link().state !== "reading"} fallback={<span class="muted ellipsis">{t("add.reading", link().url)}</span>}>
-                            <input class="text" aria-label={t("column.artist")} placeholder={t("column.artist")} value={link().artist}
-                              onInput={(event) => change(link().id, { artist: event.currentTarget.value })} />
-                            <input class="text" aria-label={t("column.title")} placeholder={t("column.title")} value={link().title}
-                              title={link().error} onInput={(event) => change(link().id, { title: event.currentTarget.value })} />
-                          </Show>
-                        </>
-                      )}
-                    </Match>
-                  </Switch>
-                  <button type="button" class="icon-button" title={tip(t("queue.remove"))} aria-label={t("queue.remove")}
-                    onClick={() => setEntries((all) => all.filter((other) => other.id !== entry().id))}>
-                    <Icon name="close" class="md" />
-                  </button>
-                </div>
-              )}
-            </For>
-          </div>
-        </Show>
+          <Show
+            when={entries().length}
+            fallback={<div class="nothing"><b>{t("add.empty")}</b><span class="small muted">{t("add.empty_about")}</span></div>}
+          >
+            <div class="entries">
+              <For each={entries()} keyed={(entry) => entry.id}>
+                {(entry) => (
+                  <div class="entry">
+                    <Switch>
+                      <Match when={asFile(entry())}>
+                        {(file) => (
+                          <>
+                            <Icon name="note" class="md" />
+                            <span class="ellipsis" title={file().path}>{file().name}</span>
+                          </>
+                        )}
+                      </Match>
+                      <Match when={asSong(entry())}>
+                        {(again) => (
+                          <>
+                            <Icon name="refresh" class="md" />
+                            <span class="ellipsis">{again().song.artist} – {again().song.title}</span>
+                          </>
+                        )}
+                      </Match>
+                      <Match when={asLink(entry())}>
+                        {(link) => (
+                          <>
+                            <Icon name="youtube" class="md" />
+                            <Show when={link().state !== "reading"} fallback={<span class="muted ellipsis" role="status">{t("add.reading", link().url)}</span>}>
+                              <span class="names-of">
+                                <label>
+                                  <span class="label">{t("column.artist")}</span>
+                                  <input class="text" value={link().artist} onInput={(event) => change(link().id, { artist: event.currentTarget.value })} />
+                                </label>
+                                <label>
+                                  <span class="label">{t("column.title")}</span>
+                                  <input class="text" value={link().title} onInput={(event) => change(link().id, { title: event.currentTarget.value })} />
+                                </label>
+                                <Show when={link().error}>{(why) => <span class="small bad" role="alert">{why()}</span>}</Show>
+                              </span>
+                            </Show>
+                          </>
+                        )}
+                      </Match>
+                    </Switch>
+                    <button type="button" class="icon-button" title={tip(t("queue.remove"))} aria-label={t("queue.remove")}
+                      onClick={() => setEntries((all) => all.filter((other) => other.id !== entry().id))}>
+                      <Icon name="close" class="md" />
+                    </button>
+                  </div>
+                )}
+              </For>
+            </div>
+          </Show>
 
-        <Show when={hasNew() || !entries().length}>
-          <LanguageField label="add.language" value={songLanguage()} change={setSongLanguage} />
-          <div class="setting">
-            <span>{t("add.folder")}</span>
-            <Show when={folders().length} fallback={<span class="bad">{t("add.no_folder")}</span>}>
-              <Dropdown width="280px" options={folders().map((f) => ({ value: f.path!, label: f.label }))} value={folder()} tip={folder()} change={setFolder} />
-            </Show>
-          </div>
-        </Show>
-        <Show when={finished()}>
-          <div class="setting">
-            <span>{t("add.replace_done")}</span>
-            <Toggle label={t("add.replace_done")} on={replaceDone()} change={setReplaceDone} />
-          </div>
-        </Show>
-        <Downloads languages={[[songLanguage(), secondLanguage()]]} settings={withWhisper(settings(), undefined) as StepValues} link={entries().some((entry) => entry.kind === "link")}
-          found={setToGet} />
-        <details>
-          <summary>{t("add.advanced")}</summary>
-          <LanguageField label="add.second_language" value={secondLanguage()} change={setSecondLanguage} none />
-          <StepFields steps={PLAIN_STEPS} changes={settings()} change={setSettings} withText={false} />
-        </details>
+          <Show when={hasNew() || !entries().length}>
+            <LanguageField label="add.language" value={songLanguage()} change={setSongLanguage} />
+            <div class="setting">
+              <span>{t("add.folder")}</span>
+              <Show when={folders().length} fallback={<FolderButton />}>
+                <Dropdown width="var(--field-width, 280px)" options={folders().map((f) => ({ value: f.path!, label: f.label }))} value={folder()} tip={folder()} change={setFolder} />
+              </Show>
+            </div>
+          </Show>
+          <Show when={finished()}>
+            <div class="setting">
+              <span>{t("add.replace_done")}</span>
+              <Toggle label={t("add.replace_done")} on={replaceDone()} change={setReplaceDone} />
+            </div>
+          </Show>
+          <Show when={entries().length}>
+            <Downloads languages={[[songLanguage(), secondLanguage()]]} settings={withWhisper(settings(), undefined) as StepValues} link={entries().some((entry) => entry.kind === "link")}
+              found={setToGet} />
+          </Show>
+          <details>
+            <summary>{t("add.advanced")}</summary>
+            <LanguageField label="add.second_language" value={secondLanguage()} change={setSecondLanguage} none />
+            <StepFields steps={PLAIN_STEPS} changes={settings()} change={setSettings} withText={false} withChart={entries().length > 0 && !hasNew()} />
+          </details>
+        </div>
       </div>
-      <div class="foot">
+      <div class="ukc-foot">
         <button type="button" class="button" onClick={close}>{t("window.cancel")}</button>
         <button type="button" class="button go" data-do="queue" disabled={!ready()} onClick={queueAll}>
-          {toGet().length ? t("set.accept_queue", sizeOf(toGet())) : t("add.queue_n", entries().length)}
+          {entries().length && toGet().length ? t("set.accept_queue", sizeOf(toGet())) : t("add.queue_n", entries().length)}
         </button>
       </div>
     </Dialog>

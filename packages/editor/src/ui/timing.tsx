@@ -1,25 +1,31 @@
-/** BPM, GAP, START, END and the grid: in the toolbar, in the tapper's window, and the downbeat's panel over the roll. */
+/** BPM, GAP, START, END and the grid: in the inspector, in the tapper's window, and the downbeat's panel over the roll. */
 import {
   SIGNATURE_DENOMINATORS, SIGNATURE_NUMERATORS, TAP_MULTIPLIERS, bpmConcern, downbeatBeat, metronomeIntervals, multipliedBpm, resetDownbeat,
   setEnd, setMetronome, setStart, startPastFirstNote, tappedBpm,
 } from '@uk/editor-model';
 import type { PickMode } from '@uk/editor-model';
 import { For, Show, createEffect, createMemo } from 'solid-js';
+import { languageChoices, languageCodes, languageHeader } from '../languages.ts';
 import type { TextKey } from '../texts.ts';
 import { isToolShown } from '../tools.ts';
 import { useEditor } from './context.ts';
-import { Dialog, Tool } from './controls.tsx';
+import { Dialog, Field, Tool } from './controls.tsx';
 import type { IconName } from './icon.tsx';
 
-export function Timing() {
+/** The song's settings, in the inspector. */
+export function SongSettings() {
   const { session, state, t } = useEditor();
   const shown = (id: 'tap' | 'start' | 'end') => isToolShown(id, state().hidden, state());
   const chart = createMemo(() => state().editor.chart);
   const late = () => startPastFirstNote(state().editor);
   return (
-    <div class="uke-group">
-      <Bpm />
-      <Show when={shown('tap')}><Tool name={t('editor.tap')} label={<span class="uke-caption">{t('editor.tap')}</span>} icon="tap" onClick={() => session.openTapper()} /></Show>
+    <>
+    <section><Names /></section>
+    <section class="uke-settings">
+      <div class="uke-setting">
+        <Bpm />
+        <Show when={shown('tap')}><Tool name={t('editor.tap')} icon="tap" label={t('editor.tap')} onClick={() => session.openTapper()} /></Show>
+      </div>
       <Place mode="gap" label="GAP" hint={'editor.gap_set'} keys="Mod+G" value={`${chart().gapMs} ms`} />
       <Show when={shown('start')}>
         <Place
@@ -34,7 +40,46 @@ export function Timing() {
           remove={'editor.end_remove'} onRemove={() => session.change(editor => setEnd(editor, null))}
         />
       </Show>
-      <Tool name={t('editor.help_align')} icon="align" keys="Mod+B" on={state().editor.aligning} onClick={() => session.toggleAlign()} />
+      <Tool name={t('editor.help_align')} label={t('editor.help_align')} icon="align" keys="Shift+B" on={state().editor.aligning} onClick={() => session.toggleAlign()} />
+      <Show when={isToolShown('metronome', state().hidden, state())}>
+        <Tool name={t('editor.downbeat')} label={t('editor.downbeat')} icon="downbeat" on={state().downbeatPanel} onClick={() => session.toggleDownbeatPanel()} />
+      </Show>
+      <Tool
+        name={t('editor.tags')} icon="tags" onClick={() => session.openWindow('tags')}
+        label={<><span class="muted">{t('editor.tags')}</span> <span class="ellipsis">{state().editor.song.tags.join(', ')}</span></>}
+      />
+    </section>
+    </>
+  );
+}
+
+/** They are in the song's file at once, and Ctrl+Z leaves them. */
+function Names() {
+  const { session, state, t, locale } = useEditor();
+  const song = createMemo(() => state().editor.song);
+  const choices = createMemo(() => languageChoices(locale()));
+  // None, two of them, or one that isn't in the list: shown as it is written
+  const other = () => languageCodes(song().language).length !== 1 || song().language.includes(',');
+  const language = () => (other() ? '' : languageCodes(song().language)[0]!);
+  let select!: HTMLSelectElement;
+  const name = (key: 'title' | 'artist', text: TextKey) => (
+    <>
+      <span>{t(text)}</span>
+      <Field name={t(text)} value={song()[key]} onType={typed => session.rename({ [key]: typed.trim() })} />
+    </>
+  );
+  return (
+    <div class="uke-form-rows">
+      {name('title', 'editor.song_title')}
+      {name('artist', 'editor.song_artist')}
+      <span>{t('editor.language')}</span>
+      <select
+        ref={el => (select = el)} class="uke-choice" aria-label={t('editor.language')} value={language()}
+        onChange={event => void session.rename({ language: languageHeader(event.currentTarget.value) }).then(() => (select.value = language()))}
+      >
+        <Show when={other()}><option value="">{song().language || t('editor.not_set')}</option></Show>
+        <For each={choices()}>{({ code, name }) => <option value={code}>{name}</option>}</For>
+      </select>
     </div>
   );
 }
@@ -72,7 +117,7 @@ function Place(props: {
 }) {
   const { session, state, t } = useEditor();
   return (
-    <span class="uke-value">
+    <span class="uke-value uke-setting">
       <Tool
         name={`${props.label}: ${t(props.hint)}`} {...(props.keys && { keys: props.keys })} on={state().editor.pickMode === props.mode}
         {...(props.warn && { icon: 'warning' as IconName, class: 'uke-problems' })} onClick={() => session.pick(props.mode)}

@@ -6929,7 +6929,8 @@ def _usdb_client() -> "_usdb.UsdbClient":
 @app.get("/api/usdb/account")
 async def get_usdb_account():
     account = _usdb.read_account(_usdb_account_path())
-    return {"username": account["username"], "configured": bool(account["username"] and account["password"])}
+    return {"username": account["username"], "configured": bool(account["username"] and account["password"]),
+            "signed_out": _usdb.is_signed_out(_usdb_account_path())}
 
 
 @app.post("/api/usdb/account")
@@ -6985,6 +6986,8 @@ async def usdb_match(session_id: str, request: Request):
         return {"status": "unavailable", "message": str(exc), "matches": []}
     session["usdb_checked"] = True
     save_session(session_id)
+    for match in matches:   # the queue has listened: this one is timed to another recording
+        match["unfit"] = match["id"] in (session.get("usdb_unfit") or [])
     log_step("USDB", f"Session {session_id}: {len(matches)} chart(s) for '{session.get('artist')} - {session.get('title')}'")
     return {"status": "ok", "matches": matches}
 
@@ -7011,7 +7014,15 @@ async def usdb_apply(session_id: str, request: Request):
     except _usdb.UsdbError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    txt_content, parsed = _prepare_chart(content)
+    notes = _take_usdb_chart(session, song_id, *_prepare_chart(content))
+    song_autosave.schedule(session)
+    return {"status": "ok", "song_id": song_id, "note_count": notes}
+
+
+def _take_usdb_chart(session: dict, song_id: int, txt_content: str, parsed: dict) -> int:
+    """Make a chart of USDB (`_prepare_chart`) the song's, in place of the one it has, which is kept as a backup. Returns
+    how many notes it has."""
+    session_id, result = session["id"], session.get("result") or {}
     # The song keeps its name in the app (files, song folder): USDB's spelling may differ
     for key, field in (("ARTIST", "artist"), ("TITLE", "title")):
         if session.get(field):
@@ -7030,6 +7041,8 @@ async def usdb_apply(session_id: str, request: Request):
     for old in {result.get("txt_file"), result.get("corrected_txt_file")} - {None, txt_filename}:
         _safe_unlink_download_name(old)
 
+    for kind in ("midi_file", "summary_file") if not result else ():
+        result[kind] = None
     result.update({
         "txt_file": txt_filename,
         "corrected_txt_file": txt_filename,
@@ -7056,14 +7069,82 @@ async def usdb_apply(session_id: str, request: Request):
     for key, field in (("CREATOR", "creator"), ("GENRE", "genre"), ("YEAR", "year"), ("EDITION", "edition")):
         if not (session.get(field) or "").strip() and (parsed["headers"].get(key) or "").strip():
             session[field] = parsed["headers"][key].strip()
+    session["result"], session["status"] = result, "generated"
     session["usdb_id"] = song_id
     _delete_pitch_lines(session_id)   # drawn on the replaced chart's beat grid
     _update_txt_asset_headers(session)   # also into result["ultrastar_content"]
     save_session(session_id)
-    song_autosave.schedule(session)
-    log_step("USDB", f"Session {session_id}: chart replaced by USDB #{song_id} ({len(syllable_timings)} notes, "
+    log_step("USDB", f"Session {session_id}: the chart is now USDB #{song_id} ({len(syllable_timings)} notes, "
              f"BPM={parsed['bpm']}, GAP={int(parsed['gap'])}ms)")
-    return {"status": "ok", "song_id": song_id, "note_count": len(syllable_timings)}
+    return len(syllable_timings)
+
+
+USDB_TRIES = 3   # of a song's charts, until one fits
+
+
+async def _usdb_for_queue(session: dict) -> Optional[dict]:
+    """Give a song of the queue its chart from USDB, its GAP moved to this recording: {"id", "shift_ms"}. None when USDB
+    has none that fits, or can't be asked: then the song is made as without USDB. A duet is left for the editor to offer."""
+    def look():
+        from services import chart_fit, forced_alignment
+        from services.ultrastar import times_moved
+        client = _usdb_client()
+        matches = _usdb.find_matches(client, session["artist"], session["title"])
+        if not matches:
+            session["usdb_checked"] = True   # nothing for the editor to offer either
+        listener, unfit = None, []
+        for song_id in [match["id"] for match in matches][:USDB_TRIES]:
+            try:
+                content, parsed = _prepare_chart(client.chart(song_id))
+            except (HTTPException, _usdb.UsdbError) as error:
+                log_step("USDB", f"#{song_id}: {getattr(error, 'detail', error)}")
+                continue
+            if parsed["duet"]:
+                continue
+            if listener is None:
+                _require_downloads(session, "align", {"engine": "ctc"})
+                listener = forced_alignment.Listener(session["vocal_audio"])
+            shift = chart_fit.fit(parsed, listener, session.get("language") or "en")
+            if shift is None:
+                unfit.append(song_id)
+                continue
+            if shift:
+                moved = times_moved(parsed["headers"], shift)
+                for key, value in moved.items():
+                    content = _set_header(content, key, value)
+                parsed["headers"].update(moved)
+                parsed["gap"] += shift
+            return song_id, shift, content, parsed
+        session["usdb_unfit"] = unfit
+        return None
+
+    try:
+        found = await asyncio.to_thread(look)
+    except DownloadNeeded:
+        raise
+    except _usdb.UsdbLoginError as error:   # no account, or a wrong one
+        log_step("USDB", f"Not asked: {error}")
+        return None
+    except Exception as error:   # the song can be made without it
+        log_step("USDB", f"Not used: {type(error).__name__}: {error}")
+        return None
+    if not found:
+        return None
+    import librosa
+    from services.chart_lyrics import chart_lyrics
+    song_id, shift, content, parsed = found
+    # The words stay with the song, for when somebody has notes made for them after all
+    await submit_lyrics(session["id"], chart_lyrics(content), session["artist"], session["title"],
+                        session.get("language") or "en")
+    audio = session.get("original_audio") or session["vocal_audio"]
+    _take_usdb_chart(session, song_id, content, parsed)
+    session["result"]["audio_duration"] = await asyncio.to_thread(lambda: librosa.get_duration(path=audio))
+    session["usdb_checked"] = True
+    save_session(session["id"])
+    return {"id": song_id, "shift_ms": shift}
+
+
+processing_queue.usdb_chart = _usdb_for_queue
 
 
 # ────────────────────────────────────────────────────────────

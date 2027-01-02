@@ -21,7 +21,6 @@ export type Targets = {
 
 const [info, setInfo] = createSignal<AppInfo | undefined>(undefined);
 const [settings, setSettings] = createSignal<Settings>({
-  lightTheme: false,
   tooltips: true,
   columns: [],
   showBroken: true,
@@ -51,32 +50,29 @@ export function setView<P extends View>(next: P, target?: Targets[P]) {
 }
 
 /** Of what the Workshop puts in its place, and of its windows. The editor's canvas reads it from the page itself. */
-export const workshopTheme = () => (settings().lightTheme ? "light" : "dark");
 
 /** For `title`: nothing while the host has tooltips switched off. */
 export const tip = (text: string | undefined) => (settings().tooltips && text ? text : undefined);
+
+/** The app's name, told apart from the installed release's. */
+export const appName = () => `${t("tv.brand")}${info()?.development ? " Dev" : ""}`;
 
 export async function start(): Promise<AppInfo> {
   const info = await commands.appInfo();
   setTexts(await commands.appTexts(navigator.language));
   setInfo(info);
-  showSettings(info.settings);
+  setSettings(info.settings);
   await listen<string>("room-changed", async ({ payload }) => {
     if (payload === "language") setTexts(await commands.appTexts(navigator.language));
-    if (payload === "room_effects") showSettings((await commands.appInfo()).settings);
+    if (payload === "room_effects") setSettings((await commands.appInfo()).settings);
   });
   return info;
-}
-
-function showSettings(next: Settings) {
-  setSettings(next);
-  document.documentElement.dataset.workTheme = next.lightTheme ? "light" : "dark";
 }
 
 /** Shows the change at once, then saves it. */
 export async function changeSettings(change: Partial<Settings>) {
   const next = { ...settings(), ...change };
-  showSettings(next);
+  setSettings(next);
   await attempt(commands.saveSettings(next));
 }
 

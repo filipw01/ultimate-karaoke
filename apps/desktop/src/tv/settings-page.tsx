@@ -55,7 +55,7 @@ interface State {
   hiding: number;
 }
 export function RoomWindow() {
-  if (info()?.can_update) {
+  if (info()?.can_update || info()?.development) {
     atFootEnd(() => <button type="button" class="pill" data-do="about" onClick={() => setAboutOpen(true)}>{t("about.title")}</button>);
   }
   const [state, show] = createSignal<State>();
@@ -158,7 +158,7 @@ export function RoomWindow() {
       close();
     }
     return (
-      <Dialog class="name-mic" title={page.t("sofa.room_mic_name")} close={close}>
+      <Dialog class="ukc-dialog name-mic" title={page.t("sofa.room_mic_name")} close={close}>
         <form class="body" onSubmit={(event) => void attempt(submit(event))}>
           <input
             ref={(el) => {

@@ -6,7 +6,7 @@ export type { Song } from './start.ts';
 export type { Page, TextArg, TextKey, Translate } from './texts.ts';
 export { StartSong } from './ui/start-song.tsx';
 export type { StartSongProps } from './ui/start-song.tsx';
-export { YouTubeResults, YouTubeSearch } from './ui/youtube.tsx';
+export { YouTubeResults, YouTubeSearch, YouTubeWaiting } from './ui/youtube.tsx';
 export type { YouTubeResultsProps, YouTubeSearchProps } from './ui/youtube.tsx';
 export { LyricsVersions } from './ui/lyrics-versions.tsx';
 export type { LyricsVersion, LyricsVersionsProps } from './ui/lyrics-versions.tsx';

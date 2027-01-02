@@ -6,6 +6,7 @@ import { Dialog } from "../ui/dialog";
 /** Undefined: at the first start, and never over a check. */
 const [isAsked, setAsked] = createSignal<boolean | undefined>(undefined);
 export const askForLanguage = () => setAsked(true);
+export const asksLanguage = () => isAsked() ?? (!!info() && !info()!.language_chosen && !info()!.check);
 
 /** At the first start: which language? The system's is chosen already. One click switches the app at once, OK keeps it. */
 export function FirstLanguage() {
@@ -14,7 +15,7 @@ export function FirstLanguage() {
     setAsked(false);
   };
   return (
-    <Show when={isAsked() ?? (info() && !info()!.language_chosen && !info()!.check)}>
+    <Show when={asksLanguage()}>
       <Choice keep={() => void keep()} />
     </Show>
   );
@@ -22,7 +23,7 @@ export function FirstLanguage() {
 
 function Choice(props: { keep: () => void }) {
   return (
-    <Dialog class="first-language" title={t("language.title")} close={() => props.keep()}>
+    <Dialog class="ukc-dialog first-language" title={t("language.title")} close={() => props.keep()}>
       <div class="body">
         <p class="muted small">{t("language.hint")}</p>
         <div class="languages" role="radiogroup" aria-label={t("language.title")}>

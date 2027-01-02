@@ -13,6 +13,9 @@ const OTHER_DASH = [4, 3];
 const BREAK_DASH = [5, 3];
 const BREAK_DASH_SELECTED = [6, 4];
 const PASTE_DASH = [4, 4];
+/** Further away than this, notes have no syllables and line breaks are only hinted at. */
+const FAR_ZOOM = 1;
+const FAR_BREAK = 0.35;
 
 /** What stands above a note, and how far from its end. */
 const MARKS: Readonly<Record<NoteType, { text: string; back: number }>> = {
@@ -37,6 +40,13 @@ function drawBreak(ctx: Context, scene: Scene, item: ArrangedItem, line: ChartBr
     : selected ? theme.lineBreakSelected : theme.lineBreak;
   const top = notesTop(view);
   const bottom = notesBottom(view);
+  // With the whole song on the screen they would hide the notes
+  if (!selected && view.zoom < FAR_ZOOM) {
+    ctx.globalAlpha = FAR_BREAK * (item.other ? theme.otherSinger : 1);
+    drawUpright(ctx, x, top, bottom, color, 1, NO_DASH);
+    ctx.globalAlpha = 1;
+    return;
+  }
   const size = selected ? 8 : 6;
   const middle = (top + bottom) / 2;
   if (item.other) ctx.globalAlpha = theme.otherSinger;
@@ -61,7 +71,7 @@ function drawNote(ctx: Context, scene: Scene, { type, label, problem, other: oth
   const colors = theme.notes[type];
   const singer = arranged.duet && note.singer != null && !isLinked(note) ? note.singer as Singer
     : arranged.duet ? editor.activeSinger : 1;
-  const radius = type === 'rap' || type === 'goldenRap' ? 1 : Math.min(height / 2, 6);
+  const radius = type === 'rap' || type === 'goldenRap' ? 1 : Math.min(height / 2, 3);
   const gold = type === 'golden' || type === 'goldenRap';
   ctx.fillStyle = arranged.duet && type !== 'freestyle' ? theme.singers[singer] : colors.fill ?? theme.singers[singer];
   ctx.globalAlpha = opacity * (hollow ? (selected ? fill.hollowSelected : fill.hollow)
@@ -92,14 +102,14 @@ function drawNote(ctx: Context, scene: Scene, { type, label, problem, other: oth
     drawText(ctx, mark.text, x + width - mark.back, top - 5, type === 'freestyle' ? theme.fonts.markSmall : theme.fonts.mark, colors.mark);
   }
   const endsWord = note.syllable.endsWith(' ');
-  if (label && view.zoom > 1 && width > 10) {
+  if (label && view.zoom > FAR_ZOOM && width > 10) {
     ctx.font = theme.fonts.syllable;
     ctx.textAlign = 'left';
     ctx.fillStyle = hollow || cut ? (endsWord ? theme.textWordEnd : theme.text) : '#10142b';
     ctx.fillText(label, x + 3, top + height / 2 + 3.5, width - 6);
   }
   if (problem) drawFrame(ctx, x, top, width, height, 1, theme.problem, 2);
-  if (!endsWord) {
+  if (!endsWord && width > 6) {
     ctx.fillStyle = theme.joined;
     ctx.beginPath();
     ctx.arc(x + width - 4, top + 4, 3, 0, Math.PI * 2);
@@ -138,7 +148,7 @@ export function drawPaste(ctx: Context, scene: Scene): void {
     ctx.fillStyle = theme.paste;
     ctx.fillRect(x, top, width, height);
     drawFrame(ctx, x, top, width, height, 0, theme.paste, 1);
-    if (view.zoom > 1 && width > 10) drawText(ctx, syllable.trim(), x + 2, top + height / 2 + 3, theme.fonts.syllable, theme.text);
+    if (view.zoom > FAR_ZOOM && width > 10) drawText(ctx, syllable.trim(), x + 2, top + height / 2 + 3, theme.fonts.syllable, theme.text);
   }
   ctx.globalAlpha = 1;
   drawUpright(ctx, beatToX(view, from), 0, guideBottom(view), theme.paste, 2, PASTE_DASH);

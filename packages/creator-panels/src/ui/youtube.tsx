@@ -14,6 +14,8 @@ export interface YouTubeResultsProps {
   /** What the button of each does, for example "Download". Left out: "Choose". */
   readonly action?: string | undefined;
   readonly disabled?: boolean | undefined;
+  /** Those that are chosen already, and what their button says then. */
+  readonly taken?: { readonly is: (video: YouTubeVideo) => boolean; readonly label: string } | undefined;
   readonly choose: (video: YouTubeVideo) => void;
 }
 
@@ -30,30 +32,38 @@ function Results(props: Omit<YouTubeResultsProps, 'page' | 'host'>) {
     setShown(null);
     props.choose(video);
   };
-  const action = () => props.action ?? t('create.choose');
+  const isTaken = (video: YouTubeVideo) => !!props.taken?.is(video);
+  const action = (video: YouTubeVideo) => (isTaken(video) ? props.taken!.label : props.action ?? t('create.choose'));
   return (
     <>
-      <Show when={props.videos.length} fallback={<p class="muted">{t('create.youtube_none')}</p>}>
+      <Show when={props.videos.length} fallback={<NothingFound />}>
         <ul class="ukc-videos">
           <For each={props.videos} keyed={video => video.url}>
             {video => (
-              <li>
-                <Show when={host.videoPreview && youTubeId(video().url)} fallback={<img class="ukc-poster" src={video().thumbnail} alt="" loading="lazy" />}>
+              <li class={{ taken: isTaken(video()) }}>
+                <Show
+                  when={host.videoPreview && youTubeId(video().url)}
+                  fallback={<span class="ukc-poster"><img src={video().thumbnail} alt="" loading="lazy" /><Length of={video()} /></span>}
+                >
                   <button
                     type="button" class="ukc-poster" title={t('editor.video_preview')} aria-label={`${t('editor.video_preview')}: ${video().title}`}
                     onClick={() => setShown(video().url)}
                   >
                     <img src={video().thumbnail} alt="" loading="lazy" />
                     <Icon name="play" />
+                    <Length of={video()} />
                   </button>
                 </Show>
                 <span class="ukc-two">
-                  <span class="ellipsis" title={video().title}>{video().title}</span>
+                  <span class="ukc-video-title" title={video().title}>{video().title}</span>
                   <span class="small muted ellipsis">{video().channel}</span>
                 </span>
-                <span class="small muted">{video().duration === null ? '' : minutes(video().duration!)}</span>
-                <button type="button" class="button" disabled={!!props.disabled} aria-label={`${action()}: ${video().title}`} onClick={() => choose(video())}>
-                  {action()}
+                <button
+                  type="button" class="button" disabled={!!props.disabled || isTaken(video())} aria-label={`${action(video())}: ${video().title}`}
+                  onClick={() => choose(video())}
+                >
+                  <Show when={isTaken(video())}><Icon name="done" class="md" /></Show>
+                  {action(video())}
                 </button>
               </li>
             )}
@@ -63,7 +73,7 @@ function Results(props: Omit<YouTubeResultsProps, 'page' | 'host'>) {
       <Show when={props.videos[at()]}>
         {video => (
           <PreviewWindow
-            video={video()} action={action()} disabled={!!props.disabled} choose={() => choose(video())} close={() => setShown(null)}
+            video={video()} action={action(video())} disabled={!!props.disabled || isTaken(video())} choose={() => choose(video())} close={() => setShown(null)}
             before={at() > 0 ? () => setShown(props.videos[at() - 1]!.url) : null}
             after={at() < props.videos.length - 1 ? () => setShown(props.videos[at() + 1]!.url) : null}
           />
@@ -72,6 +82,26 @@ function Results(props: Omit<YouTubeResultsProps, 'page' | 'host'>) {
     </>
   );
 }
+
+const Length = (props: { of: YouTubeVideo }) => <Show when={props.of.duration}>{seconds => <span class="ukc-length">{minutes(seconds())}</span>}</Show>;
+
+function NothingFound() {
+  const { page: { t } } = useAround();
+  return (
+    <div class="ukc-none" role="status">
+      <Icon name="search" />
+      <b>{t('create.youtube_none')}</b>
+      <span class="small muted">{t('create.youtube_none_about')}</span>
+    </div>
+  );
+}
+
+/** In the place of the results until they come. */
+export const YouTubeWaiting = (props: { text: string }) => (
+  <ul class="ukc-videos ukc-waiting" role="status" aria-label={props.text}>
+    <For each={[0, 1, 2, 3]}>{() => <li><span class="ukc-poster" /><span class="ukc-two"><i /><i /></span></li>}</For>
+  </ul>
+);
 
 /** It has the classes of the editor's windows with a preview, and takes the place of the window it was opened from (style.css): nothing may
  * lie between the picture and the eye. */
@@ -154,7 +184,8 @@ function Search(props: YouTubeSearchProps) {
   };
   return (
     <div class="ukc-search">
-      <div class="ukc-row">
+      <div class="ukc-row ukc-find">
+        <Icon name="search" />
         <input
           id={id} class="text ukc-grow" value={words()} placeholder={t('create.youtube_words')} aria-label={t('create.youtube_words')} spellcheck={false}
           disabled={!!props.disabled}
@@ -168,13 +199,14 @@ function Search(props: YouTubeSearchProps) {
             void go();
           }}
         />
-        <button type="button" class="button" disabled={busy() || !!props.disabled || !words().trim()} onClick={() => void go()}>
+        <button type="button" class="button on" disabled={busy() || !!props.disabled || !words().trim()} onClick={() => void go()}>
           {busy() ? t('create.youtube_searching') : isLink() ? props.action ?? t('create.choose') : t('create.youtube_search')}
         </button>
       </div>
       <Problem text={problem()} />
-      <Show when={found()}>
-        {videos => <Results videos={videos()} action={props.action} disabled={props.disabled} choose={props.choose} />}
+      <Show when={busy()}><YouTubeWaiting text={t('create.youtube_searching')} /></Show>
+      <Show when={!busy() && found()}>
+        {videos => <Results videos={videos()} action={props.action} disabled={props.disabled} taken={props.taken} choose={props.choose} />}
       </Show>
       <p class="small muted">{t('create.youtube_rights')}</p>
     </div>

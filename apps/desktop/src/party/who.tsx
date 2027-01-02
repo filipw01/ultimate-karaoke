@@ -91,7 +91,7 @@ export function WhoSings() {
   return (
     <Show when={whoOf() && song()}>
       {(song) => (
-        <Dialog class="who" title={song().isDuet ? t("window.duet_title", song().title) : song().title} close={() => openWho(undefined)}>
+        <Dialog class="ukc-dialog who" title={song().isDuet ? t("window.duet_title", song().title) : song().title} close={() => openWho(undefined)}>
           <div class="body">
             <Show
               when={song().isDuet}

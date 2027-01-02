@@ -2,7 +2,7 @@
 
 The records are in the session under "steps", one per step (services/pipeline_steps.py):
 
-    {"step", "state": "running" | "done" | "failed", "settings", "fingerprint", "output", "output_hash",
+    {"step", "state": "running" | "done" | "failed" | "skipped", "settings", "fingerprint", "output", "output_hash",
      "started", "finished", "error", "log", "reused"}
 
 `fingerprint` stands for the settings and inputs the step ran with. A finished step whose fingerprint is still the same
@@ -147,6 +147,14 @@ class StepRecords:
                 record["output_hash"] = uuid.uuid4().hex
         return output
 
+    def skip(self, *steps: str) -> None:
+        """Nothing is left to do for these: the chart came from USDB. A retry that needs one of them runs it."""
+        for step in steps:
+            self.records[step] = {"step": step, "state": "skipped", "settings": {}, "fingerprint": None, "output": None,
+                                  "output_hash": None, "started": None, "finished": None, "error": None, "reused": False}
+            if step in self.rerun:
+                self.rerun.remove(step)
+
     # ── outputs ──
     def _path(self, name: str) -> str:
         return os.path.join(self.folder, name)
@@ -204,7 +212,8 @@ def is_open(session: dict, step: str) -> bool:
     asked = step in ((session.get("processing_queue") or {}).get("rerun") or [])
     if step == "lyrics" and lyrics_are_the_users(session):
         return False
-    return asked or not has_output(session, step)
+    skipped = ((session.get("steps") or {}).get(step) or {}).get("state") == "skipped"
+    return asked or not (skipped or has_output(session, step))
 
 
 def settle(session: dict, *steps: str) -> None:
@@ -241,16 +250,16 @@ def lyrics_match(session: dict) -> Optional[dict]:
 
 def summary(session: dict) -> list:
     """All steps for the queue's list: {"step", "state", "settings", "seconds", "reused", "error", "log"?, "downloads"?,
-    "quality"?}. State: "done",
-    "running", "failed", or "waiting" (not run yet, or to run again)."""
+    "quality"?, "usdb"?}. State: "done",
+    "running", "failed", "skipped" (USDB's chart made it unnecessary), or "waiting" (not run yet, or to run again)."""
     records = session.get("steps") or {}
     rows = []
     for step in STEPS:
         record = records.get(step) or {}
         state = record.get("state") or "waiting"
         if not is_open(session, step):
-            state = "done"
-        elif state == "done":
+            state = "skipped" if state == "skipped" else "done"
+        elif state in ("done", "skipped"):
             state = "waiting"
         settings = dict(effective_settings(step, session.get("step_settings")) if state == "waiting" or not record
                         else record["settings"])
@@ -264,5 +273,7 @@ def summary(session: dict) -> list:
             row["downloads"] = record["downloads"]
         if state == "done" and record.get("quality"):   # of a written chart (services/quality_notes.py)
             row["quality"] = record["quality"]
+        if state == "done" and record.get("usdb"):   # of the lyrics step: {"id", "shift_ms"}
+            row["usdb"] = record["usdb"]
         rows.append(row)
     return rows

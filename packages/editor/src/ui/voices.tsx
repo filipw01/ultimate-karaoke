@@ -1,4 +1,4 @@
-/** Singing: the toolbar's tools for the singer's and one's own voice, and the panel that records a silenced part again. */
+/** Singing: the tools beside the notes for the singer's and one's own voice, and the panel that records a silenced part again. */
 import { formatTime } from '@uk/editor-view';
 import { For, Show, createMemo, onSettled } from 'solid-js';
 import { LEAD_IN_MS } from '../record.ts';
@@ -14,41 +14,18 @@ import { Panel } from './generate.tsx';
 
 const TOLERANCE_NAMES: Readonly<Record<Tolerance, TextKey>> = { 1: 'editor.tolerance_hard', 2: 'editor.tolerance_medium', 3: 'editor.tolerance_easy' };
 
-// ──── In the toolbar ────
+// ──── Beside the notes ────
 
 export function VoiceTools() {
   const { session, state, t } = useEditor();
   const tool = session.voices;
+  const mic = () => isToolShown('mic', state().hidden, state());
+  const vocal = () => isToolShown('vocal', state().hidden, state());
   return (
-    <div class="uke-group">
-      <Show when={isToolShown('mic', state().hidden, state())}>
+    <>
+      <Show when={vocal()}>
         <Tool
-          name={t('editor.mic')} label={<span class="uke-caption">{t('editor.mic')}</span>} icon="mic" keys="M" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
-          onClick={() => void tool.toggleSinging()}
-        />
-        <Show when={state().singing}>
-          <Level />
-          <MicrophoneChoice />
-          <Gain />
-          <select
-            class="uke-choice" aria-label={t('editor.tolerance')} title={t('editor.tolerance')} value={String(state().tolerance)}
-            onChange={event => tool.setTolerance(Number(event.currentTarget.value) as Tolerance)}
-          >
-            <For each={TOLERANCES}>{tolerance => <option value={String(tolerance)}>{t(TOLERANCE_NAMES[tolerance])} (±{tolerance})</option>}</For>
-          </select>
-        </Show>
-        <Show when={state().hasSung}>
-          <Tool
-            name={t('editor.sung_shown')} icon={state().sungShown ? 'shown' : 'hidden'} keys="Shift+M" on={state().sungShown}
-            onClick={() => tool.toggleSung()}
-          />
-          <Tool name={t('editor.sung_clear')} icon="clear" onClick={() => tool.clearSung()} />
-          <Tool name={t('editor.sung_export')} icon="export" onClick={() => void tool.exportSung()} />
-        </Show>
-      </Show>
-      <Show when={isToolShown('vocal', state().hidden, state())}>
-        <Tool
-          name={t('editor.vocal_trace')} label={<span class="uke-caption">{t('editor.vocal_trace')}</span>} icon="vocal" keys="V" on={state().tracing} class={state().traceLoading ? 'uke-busy' : ''}
+          name={t('editor.vocal_trace')} icon="vocal" keys="V" on={state().tracing} class={state().traceLoading ? 'uke-busy' : ''}
           onClick={() => tool.toggleTrace()}
         />
         <Show when={state().tracing || state().traceShown}>
@@ -60,11 +37,38 @@ export function VoiceTools() {
       </Show>
       <Show when={isToolShown('pitch', state().hidden, state())}>
         <Tool
-          name={t('editor.pitch_line')} label={<span class="uke-caption">{t('editor.pitch_line')}</span>} icon="pitch" on={state().pitchLine} class={state().lineLoading ? 'uke-busy' : ''}
+          name={t('editor.pitch_line')} icon="pitch" on={state().pitchLine} class={state().lineLoading ? 'uke-busy' : ''}
           onClick={() => tool.togglePitchLine()}
         />
       </Show>
-    </div>
+      <Show when={mic()}>
+        <Tool
+          name={t('editor.mic')} icon="mic" keys="T" on={state().singing} class={state().singing && state().micOpen === 'opening' ? 'uke-busy' : ''}
+          onClick={() => void tool.toggleSinging()}
+        />
+        <Show when={state().hasSung}>
+          <Tool
+            name={t('editor.sung_shown')} icon={state().sungShown ? 'shown' : 'hidden'} keys="Shift+T" on={state().sungShown}
+            onClick={() => tool.toggleSung()}
+          />
+          <Tool name={t('editor.sung_clear')} icon="clear" onClick={() => tool.clearSung()} />
+          <Tool name={t('editor.sung_export')} icon="export" onClick={() => void tool.exportSung()} />
+        </Show>
+        <Show when={state().singing}>
+          <div class="uke-singing">
+            <Level />
+            <MicrophoneChoice />
+            <Gain />
+            <select
+              class="uke-choice" aria-label={t('editor.tolerance')} title={t('editor.tolerance')} value={String(state().tolerance)}
+              onChange={event => tool.setTolerance(Number(event.currentTarget.value) as Tolerance)}
+            >
+              <For each={TOLERANCES}>{tolerance => <option value={String(tolerance)}>{t(TOLERANCE_NAMES[tolerance])} (±{tolerance})</option>}</For>
+            </select>
+          </div>
+        </Show>
+      </Show>
+    </>
   );
 }
 

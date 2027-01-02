@@ -8,7 +8,8 @@ The Creator's windows outside the editor as Solid 2 components. They speak to th
 | Component | What it is | Where it goes |
 |---|---|---|
 | `StartSong` | A window: a `.txt` with its audio, own vocals, or an empty chart | The app's "Create songs" |
-| `YouTubeResults` | The list of found videos; each can be seen and heard first | In the app's own window to add songs, in place of its list |
+| `YouTubeResults` | The list of found videos; each can be seen and heard first. `taken` marks those chosen already | In the app's own window to add songs, in place of its list |
+| `YouTubeWaiting` | Empty rows in the results' place while a search runs | With `YouTubeResults` |
 | `YouTubeSearch` | The same with its own field | Where there is no field yet (`StartSong` uses it) |
 | `LyricsVersions` | A window: LRCLIB's versions of the lyrics, with their text | A song in the queue whose lyrics are in doubt; "Fix and retry" |
 | `UsdbAccount` | The engine's USDB login, for the chart offer in the editor | Settings |
@@ -16,7 +17,7 @@ The Creator's windows outside the editor as Solid 2 components. They speak to th
 | `Storage` | A window: projects, models, leftovers, folders | Opened from Settings |
 
 `npm run demo -w @uk/creator-panels` writes `local/demo.html`: all of them with an engine that only pretends
-(`?window=storage&lang=pl&theme=light` opens one at once).
+(`?window=storage&lang=pl` opens one at once).
 
 ## Mounting
 
@@ -76,4 +77,4 @@ are skipped). The engine's own side (what a deletion removes, what USDB answers)
 
 ## The Workshop's page
 
-`WorkshopPage` is the whole place: on the left the songs that are made, need somebody, wait or are ready (`groups`), on the right the ways to a new song (`make`) and one line each for the engine, the downloads and the settings (`lines`), or in place of both what the host puts `beside` (a song that is being fixed). The host owns the texts and what the buttons do. `light` turns only the cards light. 1em is the page's type size: the host sets it.
+`WorkshopPage` is the whole place: on the left the songs that are made, need somebody, wait or are ready (`groups`), on the right the ways to a new song (`make`) and one line each for the engine, the downloads and the settings (`lines`), or in place of both what the host puts `beside` (a song that is being fixed). The host owns the texts and what the buttons do. 1em is the page's type size: the host sets it.

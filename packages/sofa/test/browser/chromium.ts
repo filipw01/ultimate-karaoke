@@ -12,6 +12,9 @@ export function findChromium(): string | undefined {
   return [process.env['CHROMIUM'], chrome, ...left.map(name => join(cache, name, 'chrome-linux/headless_shell'))].find(path => path && existsSync(path));
 }
 
+const HELD = { Alt: 1, Control: 2, Meta: 4, Shift: 8 } as const;
+export type Held = keyof typeof HELD;
+
 export interface OpenPage {
   /** What the expression gives, as JSON. */
   js<T>(expression: string): Promise<T>;
@@ -19,7 +22,12 @@ export interface OpenPage {
   click(selector: string): Promise<void>;
   /** From its middle, so many pixels to the right. */
   drag(selector: string, byX: number): Promise<void>;
-  key(key: string): Promise<void>;
+  /** `held`: the other keys held down with it. */
+  key(key: string, held?: readonly Held[]): Promise<void>;
+  /** One step of a mouse whose left button is down between `press` and `release`. */
+  mouse(step: 'move' | 'press' | 'release', x: number, y: number): Promise<void>;
+  /** Letter after letter, as fast as it goes. */
+  type(text: string): Promise<void>;
   /** The window's inner size from now on. */
   size(width: number, height: number): Promise<void>;
   /** What the window shows, as a PNG. */
@@ -85,6 +93,7 @@ export async function openHtml(chromium: string, html: string | Buffer): Promise
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       return result.value;
     };
+    let isDown = false;
     const mouse = (type: string, x: number, y: number) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
     /** What was answered and drawn after it. */
     const settled = () => js('new Promise(done => requestAnimationFrame(() => setTimeout(done, 20)))');
@@ -123,12 +132,25 @@ export async function openHtml(chromium: string, html: string | Buffer): Promise
         await mouse('mouseReleased', x + byX, y);
         await settled();
       },
-      async key(key) {
+      async type(text) {
+        for (const key of text) {
+          await send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key });
+          await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+        }
+        await settled();
+      },
+      async mouse(step, x, y) {
+        if (step !== 'move') isDown = step === 'press';
+        const type = { move: 'mouseMoved', press: 'mousePressed', release: 'mouseReleased' }[step];
+        await send('Input.dispatchMouseEvent', { type, x, y, button: step === 'move' && !isDown ? 'none' : 'left', buttons: isDown ? 1 : 0, clickCount: step === 'move' ? 0 : 1 });
+      },
+      async key(key, held = []) {
+        const modifiers = held.reduce((sum, one) => sum | HELD[one], 0);
         // A key with a text presses a button, as the space bar does
         const text = key === ' ' ? ' ' : key === 'Enter' ? '\r' : undefined;
         const windowsVirtualKeyCode = ({ ' ': 32, Tab: 9, Enter: 13, Escape: 27, ArrowLeft: 37, ArrowRight: 39 } as Record<string, number>)[key] ?? 0;
-        await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: key === ' ' ? 'Space' : key, text, windowsVirtualKeyCode });
-        await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode });
+        await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: key === ' ' ? 'Space' : key, text, windowsVirtualKeyCode, modifiers });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode, modifiers });
         await settled();
       },
     };

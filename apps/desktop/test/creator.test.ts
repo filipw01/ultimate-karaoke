@@ -169,6 +169,8 @@ test("languages have names in every language of the app", () => {
     const options = languageOptions(code);
     assert.ok(options.length > 90 && options.every((o) => o.label && o.label !== o.value), code);
   }
+  const first = (code: string) => languageOptions(code).slice(0, 3).map((o) => o.label);
+  assert.deepEqual([first("pl"), first("en")], [["Polski", "Angielski", "Afrikaans"], ["English", "Afrikaans", "Albanian"]], "the app's own, English, then the others");
   assert.equal(languageOptions("en").find((o) => o.value === "jw")?.label, "Javanese");
   assert.ok(isSongLanguage("pl") && !isSongLanguage("xx"));
 });

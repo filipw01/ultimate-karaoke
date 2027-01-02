@@ -1,3 +1,4 @@
+import { jumpByTyping } from "@uk/sofa";
 import { For, Show, createSignal, createUniqueId, flush, onSettled } from "solid-js";
 import { tip } from "../app-state";
 import type { Option } from "../library/filters";
@@ -29,13 +30,7 @@ export function listKeys(event: KeyboardEvent & { currentTarget: HTMLElement }, 
   else if (event.key === "Home") go(0);
   else if (event.key === "End") go(items.length - 1);
   else if (event.key === "Escape" || event.key === "Tab") close();
-  // A letter jumps to the next entry that begins with it: languages are many
-  else if (event.key.length === 1 && event.key !== " ") {
-    const letter = event.key.toLowerCase();
-    const next = [...items.slice(at + 1), ...items.slice(0, at + 1)].find((i) => i.textContent.trim().toLowerCase().startsWith(letter));
-    next?.focus();
-    next?.scrollIntoView({ block: "nearest" });
-  } else return;
+  else if (!jumpByTyping(event, items)) return;
   event.preventDefault();
 }
 

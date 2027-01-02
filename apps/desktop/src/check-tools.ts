@@ -1,7 +1,7 @@
 /** What the self-checks share: pressing, waiting, looking. */
 
 import { flush } from "solid-js";
-import { changeSettings, chooseLanguage, settings, toasts, words } from "./app-state";
+import { chooseLanguage, toasts, words } from "./app-state";
 import { language, t } from "./texts";
 import { commands } from "./bindings";
 import { changeQuery, result, songById } from "./library/state";
@@ -159,30 +159,25 @@ export async function queueByKey(title: string) {
   await until(`Q queues ${title}`, () => party().queue.length === before + 1);
 }
 
-/** A page between the row and the foot, which stay dark in both themes (docs/ui, rule 23). */
-export async function checkThemes(page: string, selector: string) {
-  const previous = settings().lightTheme;
-  for (const lightTheme of [false, true]) {
-    await changeSettings({ lightTheme });
-    await painted();
-    const content = one(selector)!;
-    if (selector === ".ukp-songs") {
-      const songs = content.querySelector(".ukp-book")!.getBoundingClientRect();
-      const queue = content.querySelector(".ukp-tonight")!.getBoundingClientRect();
-      expect(page + " has the queue beside the library", queue.left >= songs.right && songs.height > innerHeight / 2);
-    }
-    const status = one(".toasts:has(.toast)");
-    if (status) {
-      expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
-      expect(page + " notices clear of the foot", status.getBoundingClientRect().bottom <= one(".foot")!.getBoundingClientRect().top + 1);
-      if (page.startsWith("pl-") && toasts().some((toast) => typeof toast.title === "function" && words(toast.title) === t("net.offline"))) {
-        expect("notice follows the current language", status.textContent.includes("Jesteś offline"));
-      }
-    }
-    const box = content.getBoundingClientRect();
-    expect(page + " is between the row and the foot", box.top >= one(".places")!.getBoundingClientRect().bottom && box.bottom <= one(".foot")!.getBoundingClientRect().top);
-    expect(page + " has the chosen theme", (content.closest<HTMLElement>("[data-theme]")?.dataset.theme === "light") === (lightTheme && !!content.closest(".workshop-place")));
-    await picture(page + (lightTheme ? "-light" : "-dark"));
+/** A page between the row and the foot. */
+export async function checkPage(page: string, selector: string) {
+  await painted();
+  const content = one(selector)!;
+  if (selector === ".ukp-songs") {
+    const songs = content.querySelector(".ukp-book")!.getBoundingClientRect();
+    const queue = content.querySelector(".ukp-tonight")!.getBoundingClientRect();
+    expect(page + " has the queue beside the library", queue.left >= songs.right && songs.height > innerHeight / 2);
   }
-  await changeSettings({ lightTheme: previous });
+  const status = one(".toasts:has(.toast)");
+  if (status) {
+    expect(page + " notices clear of controls", status.getBoundingClientRect().top >= content.getBoundingClientRect().bottom);
+    expect(page + " notices clear of the foot", status.getBoundingClientRect().bottom <= one(".foot")!.getBoundingClientRect().top + 1);
+    if (page.startsWith("pl-") && toasts().some((toast) => typeof toast.title === "function" && words(toast.title) === t("net.offline"))) {
+      expect("notice follows the current language", status.textContent.includes("Jesteś offline"));
+    }
+  }
+  const box = content.getBoundingClientRect();
+  expect(page + " is between the row and the foot", box.top >= one(".places")!.getBoundingClientRect().bottom && box.bottom <= one(".foot")!.getBoundingClientRect().top);
+  expect(page + " is dark", getComputedStyle(content).colorScheme === "dark");
+  await picture(page);
 }

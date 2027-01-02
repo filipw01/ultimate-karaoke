@@ -1,3 +1,5 @@
+import { languageRank } from "@uk/editor/languages";
+
 /** The languages the engine's lyrics tools know (Whisper's list). */
 const CODES = [
   "af", "sq", "am", "ar", "hy", "az", "ba", "eu", "be", "bn", "bs", "br", "bg", "ca", "zh", "hr", "cs", "da", "nl",
@@ -11,12 +13,12 @@ const CODES = [
 /** Whisper writes Javanese in its own way. */
 const STANDARD: Record<string, string> = { jw: "jv" };
 
-/** By name, in the interface's language. */
+/** By name, in the interface's language; that one and English come first. */
 export function languageOptions(language: string): { value: string; label: string }[] {
   const names = new Intl.DisplayNames([language], { type: "language" });
   const upper = (name: string) => name.slice(0, 1).toLocaleUpperCase(language) + name.slice(1);
   return CODES.map((code) => ({ value: code, label: upper(names.of(STANDARD[code] ?? code) ?? code) }))
-    .toSorted((a, b) => a.label.localeCompare(b.label, language));
+    .toSorted((a, b) => languageRank(a.value, language) - languageRank(b.value, language) || a.label.localeCompare(b.label, language));
 }
 
 export const isSongLanguage = (code: string) => CODES.includes(code);

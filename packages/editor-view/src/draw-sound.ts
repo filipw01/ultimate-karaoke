@@ -4,7 +4,7 @@ import type { Scene } from './scene.ts';
 import { drawLevel } from './shapes.ts';
 import type { SungColors } from './theme.ts';
 import { firstFrom, peakBetween } from './tracks.ts';
-import type { PitchTrack } from './tracks.ts';
+import type { Peaks, PitchTrack } from './tracks.ts';
 import { sungBlocks } from './sung.ts';
 import { beatToX, noteHeight, notesTop, pitchToY, notesBottom, waveTop, waveHeight, xToBeat } from './viewport.ts';
 
@@ -21,17 +21,22 @@ export function drawWaveform(ctx: Context, scene: Scene): void {
   ctx.fillStyle = colors.background;
   ctx.fillRect(0, top, view.width, height);
   if (peaks?.values.length) {
-    ctx.fillStyle = edited ? colors.edited : colors.vocals;
-    ctx.globalAlpha = colors.opacity;
-    ctx.beginPath();
-    for (let x = 0; x < view.width; x++) {
-      const half = peakBetween(peaks, msOfX(scene, x - 0.5) / 1000, msOfX(scene, x + 0.5) / 1000) * height / 2;
-      if (half > 0) ctx.rect(x, top + height / 2 - half, 1, half * 2);
-    }
-    ctx.fill();
-    ctx.globalAlpha = 1;
+    drawPeaks(ctx, scene, peaks, { top, height, color: edited ? colors.edited : colors.vocals });
   }
   drawLevel(ctx, top || height, view.width, colors.line, 1);
+}
+
+/** The loudest moment of each pixel. */
+export function drawPeaks(ctx: Context, scene: Scene, peaks: Peaks, { top, height, color }: { top: number; height: number; color: string }): void {
+  ctx.fillStyle = color;
+  ctx.globalAlpha = scene.theme.waveform.opacity;
+  ctx.beginPath();
+  for (let x = 0; x < scene.view.width; x++) {
+    const half = peakBetween(peaks, msOfX(scene, x - 0.5) / 1000, msOfX(scene, x + 0.5) / 1000) * height / 2;
+    if (half > 0) ctx.rect(x, top + height / 2 - half, 1, half * 2);
+  }
+  ctx.fill();
+  ctx.globalAlpha = 1;
 }
 
 export function drawCleanup(ctx: Context, scene: Scene): void {

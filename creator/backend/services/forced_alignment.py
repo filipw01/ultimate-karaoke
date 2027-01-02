@@ -41,6 +41,7 @@ FRAME_SEC = 0.02            # one emission frame per 320 samples
 SAMPLES_PER_FRAME = 320
 WINDOW_SEC = 30             # model runs on 30 s windows ...
 CONTEXT_SEC = 2             # ... with 2 s of context on each side
+FRAMES_PER_WINDOW = WINDOW_SEC * SAMPLE_RATE // SAMPLES_PER_FRAME
 
 # The model's vocabulary (vocab.json of the pinned revision).
 VOCAB = {
@@ -241,8 +242,11 @@ def sounding_frames(loudness_db: np.ndarray) -> np.ndarray:
 
 def gate_silence(log_probs: np.ndarray, loudness_db: np.ndarray) -> np.ndarray:
     """No letters in silent frames: only blank (and <star>) remain possible there."""
+    return gate_frames(log_probs, sounding_frames(loudness_db))
+
+
+def gate_frames(log_probs: np.ndarray, sounding: np.ndarray) -> np.ndarray:
     gated = log_probs.copy()
-    sounding = sounding_frames(loudness_db)
     frames = min(len(sounding), len(gated))
     silent = np.zeros(len(gated), dtype=bool)
     silent[:frames] = ~sounding[:frames]
@@ -508,6 +512,46 @@ def _sung_session():
     return _model_cache.load("sung", load)
 
 
+def _sung_log_probs(session, audio: np.ndarray) -> np.ndarray:
+    logits = session.run(["logits"], {"audio": audio[None]})[0][0]
+    shifted = logits - logits.max(axis=-1, keepdims=True)
+    return shifted - np.log(np.exp(shifted).sum(axis=-1, keepdims=True))
+
+
+class Listener:
+    """The sung aligner on parts of a song: only the windows that are asked for are worked on, each once. For a check of
+    a few words, where `compute_emissions` would take the whole song."""
+
+    def __init__(self, audio_path: str):
+        import librosa
+        self.audio, _ = librosa.load(audio_path, sr=SAMPLE_RATE, mono=True)
+        self.seconds = len(self.audio) / SAMPLE_RATE
+        self.sounding = sounding_frames(loudness_of(self.audio))
+        self._windows: dict = {}
+
+    def _window(self, first: int) -> np.ndarray:
+        """30 s from this frame on, no letters where the vocals are silent."""
+        if first not in self._windows:
+            context = CONTEXT_SEC * SAMPLE_RATE
+            start = first * SAMPLES_PER_FRAME - context
+            end = start + WINDOW_SEC * SAMPLE_RATE + 2 * context
+            chunk = self.audio[max(0, start):end].astype(np.float32)
+            chunk = np.pad(chunk, (max(0, -start), 0))
+            chunk = np.pad(chunk, (0, end - start - len(chunk)))
+            skip = context // SAMPLES_PER_FRAME
+            log_probs = _sung_log_probs(_sung_session(), chunk)[skip:skip + FRAMES_PER_WINDOW]
+            self._windows[first] = gate_frames(log_probs.astype(np.float32), self.sounding[first:])
+        return self._windows[first]
+
+    def part(self, start: float, end: float) -> tuple:
+        """(log-probabilities, time of the first frame) between two times."""
+        first = max(0, int(start / FRAME_SEC))
+        last = min(int(np.ceil(self.seconds / FRAME_SEC)), int(np.ceil(end / FRAME_SEC)))
+        windows = [self._window(at) for at in range(first, last, FRAMES_PER_WINDOW)]
+        whole = np.concatenate(windows) if windows else np.zeros((0, NUM_CLASSES), np.float32)
+        return whole[:max(0, last - first)], first * FRAME_SEC
+
+
 def compute_emissions(audio_path: str, device: str = "cpu", cache_dir: Optional[str] = None,
                       model_name: str = "sung",
                       on_progress: Optional[Callable[[int, int], None]] = None) -> np.ndarray:
@@ -546,9 +590,7 @@ def compute_emissions(audio_path: str, device: str = "cpu", cache_dir: Optional[
         for k in range(windows):
             # Raw audio, no normalisation (as the model card says).
             chunk = padded[k * window:k * window + window + 2 * context]
-            logits = session.run(["logits"], {"audio": chunk[None]})[0][0]
-            shifted = logits - logits.max(axis=-1, keepdims=True)
-            log_probs = shifted - np.log(np.exp(shifted).sum(axis=-1, keepdims=True))
+            log_probs = _sung_log_probs(session, chunk)
             chunks.append(log_probs[skip:skip + keep].astype(np.float32))
             if on_progress:
                 on_progress(k + 1, windows)
@@ -579,6 +621,11 @@ def frame_loudness(audio_path: str) -> np.ndarray:
     """Loudness of the audio in dBFS per emission frame (20 ms)."""
     import librosa
     audio, _ = librosa.load(audio_path, sr=SAMPLE_RATE, mono=True)
+    return loudness_of(audio)
+
+
+def loudness_of(audio: np.ndarray) -> np.ndarray:
+    import librosa
     rms = librosa.feature.rms(y=audio, frame_length=2 * SAMPLES_PER_FRAME, hop_length=SAMPLES_PER_FRAME, center=True)[0]
     return 20 * np.log10(rms + 1e-9)
 

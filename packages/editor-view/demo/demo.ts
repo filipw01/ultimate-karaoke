@@ -5,9 +5,9 @@ import {
 } from '@uk/editor-model';
 import type { EditorState, PickMode } from '@uk/editor-model';
 import {
-  DEFAULT_THEME, WAVEFORM, ZOOM_SLIDER, arrange, arrangedFor, barHandle, barMarks, barPlace, cancelGesture, createStage,
-  createViewport, cursorOf, doubleClick, drawFrame, follow, keyContext, openMenu, playheadBeat, pointerDown, pointerLeave,
-  pointerMove, pointerUp, pressOf, scrollBy, scrollToBar, settle, showPlayhead, showSelection, tipAt, wheel, zoomTo,
+  DEFAULT_THEME, WAVEFORM, arrange, arrangedFor, barMarks, barPlace, barWindow, cancelGesture, createStage,
+  createViewport, cursorOf, doubleClick, drawBarMarks, drawBarWindow, drawFrame, follow, keyContext, openMenu, playheadBeat, pointerDown, pointerLeave,
+  pointerMove, pointerUp, pressOf, scrollToBar, settle, showPlayhead, showSelection, tipAt, wheel, zoomTo,
 } from '../src/index.ts';
 import type { Arranged, Peaks, PitchTrack, Playback, Press, Reaction, Scene, Stage, Viewport } from '../src/index.ts';
 
@@ -77,7 +77,7 @@ function madeUpVoice({ chart }: EditorState): PitchTrack {
 const find = <E extends HTMLElement>(selector: string) => document.querySelector<E>(selector)!;
 const canvas = find<HTMLCanvasElement>('canvas');
 const roll = find('#roll');
-const bar = find('#bar');
+const bar = find<HTMLCanvasElement>('#bar');
 const told = find('#told');
 const ctx = canvas.getContext('2d')!;
 
@@ -120,22 +120,12 @@ function draw(): void {
 function drawBar(): void {
   const { editor, view } = stage;
   const range = scrollRange(editor);
-  const marks = barMarks(editor);
-  const piece = (from: number, to: number, top: number, height: number, color: string) =>
-    `<i style="left:${from * 100}%;width:max(2px,${(to - from) * 100}%);top:${top}px;height:${height}px;background:${color}"></i>`;
-  const theme = DEFAULT_THEME;
-  bar.innerHTML = [
-    ...marks.lanes.flatMap(({ singer, stretches }, i) =>
-      stretches.map(s => piece(s.from, s.to, 8 + i * 8, 6, theme.singers[singer ?? 1]))),
-    ...(marks.loop ? [piece(marks.loop.from, marks.loop.to, 0, 30, '#42a5f544')] : []),
-    ...marks.cleanup.map(s => piece(s.from, s.to, 0, 4, theme.cleanup.mutedEdge)),
-    ...marks.breaks.map(b => piece(b.at, b.at, 24, 6, b.singer ? theme.singers[b.singer] : theme.lineBreak)),
-    ...marks.flags.map(at => piece(at, at, 0, 30, theme.flag)),
-    ...marks.problems.map(at => piece(at, at, 0, 30, theme.problem)),
-    piece(marks.gap, marks.gap, 0, 30, theme.gap),
-    piece(barPlace(playheadBeat(stage, playback), range), barPlace(playheadBeat(stage, playback), range), 0, 30, theme.playhead.playing),
-    piece(barHandle(view, range), barHandle(view, range), 0, 30, '#ffffff'),
-  ].join('');
+  const context = bar.getContext('2d')!;
+  const size = { width: bar.clientWidth, height: bar.clientHeight };
+  [bar.width, bar.height] = [size.width * devicePixelRatio, size.height * devicePixelRatio];
+  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  drawBarMarks(context, size, barMarks(editor), null, DEFAULT_THEME);
+  drawBarWindow(context, size, barWindow(view, range, size.width), barPlace(playheadBeat(stage, playback), range), DEFAULT_THEME);
 }
 
 /** What an app would do with the sound and the menu. */
@@ -214,9 +204,9 @@ addEventListener('keydown', event => {
   const next = runKey(stage.editor, command, keyContext(stage, playback));
   if (next) run(next, command.do === 'resize' ? command.edge : undefined);
   else if (command.do === 'togglePlayback' && !event.repeat) togglePlay();
-  else if (command.do === 'scroll') setView(scrollBy(stage.view, command.pixels, scrollRange(stage.editor)));
-  else if (command.do === 'seek') {
-    playback = { ...playback, playheadMs: Math.max(0, playback.playheadMs + command.seconds * 1000) };
+  else if (command.do === 'seek' || command.do === 'step') {
+    const byMs = command.do === 'seek' ? command.seconds * 1000 : command.beats * 15_000 / stage.editor.chart.bpm;
+    playback = { ...playback, playheadMs: Math.max(0, playback.playheadMs + byMs) };
     setView(showPlayhead(stage.view, playheadBeat(stage, playback), scrollRange(stage.editor)));
   } else told.textContent = `The app's: ${command.do}`;
 });
@@ -266,7 +256,7 @@ find('#play').addEventListener('click', event => {
 });
 
 const zoom = find<HTMLInputElement>('#zoom');
-Object.assign(zoom, ZOOM_SLIDER);
+Object.assign(zoom, { min: 1, max: 60, step: 0.5 });
 zoom.addEventListener('input', () => setView(zoomTo(stage.view, +zoom.value, scrollRange(stage.editor))));
 const waveform = find<HTMLInputElement>('#waveform');
 Object.assign(waveform, { min: 30, max: WAVEFORM.max, step: WAVEFORM.step, value: WAVEFORM.start });

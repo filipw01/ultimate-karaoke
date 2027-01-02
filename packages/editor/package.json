@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./download-rows": "./src/ui/download-rows.tsx",
     "./host": "./src/host.ts",
     "./icon": "./src/ui/icon.tsx",
     "./languages": "./src/languages.ts",
@@ -23,7 +24,8 @@
     "@uk/chart": "0.1.0",
     "@uk/editor-model": "0.1.0",
     "@uk/editor-view": "0.1.0",
-    "@uk/engine-client": "0.1.0"
+    "@uk/engine-client": "0.1.0",
+    "@uk/game-view": "0.1.0"
   },
   "peerDependencies": {
     "@solidjs/web": "2.0.5",

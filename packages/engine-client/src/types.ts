@@ -369,9 +369,10 @@ export interface StepSettings {
   download: { url: string };
   separate: { engine: SeparationEngine };
   lyrics: {
-    /** "text": the ones in `text`. "chart": words, syllables and line breaks of the chart the song has now; status 400 if it has none. A retry
+    /** "usdb" (the default): a chart from USDB that fits the recording, in place of all later steps; without one as "lrclib". Only for a song
+     * without a chart, unless it is named. "text": the ones in `text`. "chart": words, syllables and line breaks of the chart the song has now; status 400 if it has none. A retry
      * that names a source forgets the other lyrics settings: send them with it. */
-    source: 'lrclib' | 'whisper' | 'youtube' | 'text' | 'chart';
+    source: 'usdb' | 'lrclib' | 'whisper' | 'youtube' | 'text' | 'chart';
     /** For "whisper". */
     model: 'fast' | 'balanced' | 'large-v3';
     /** For "whisper": how long a passage it hears at once, each of which becomes a line: whole seconds, 2 to 30. Without it 30, for songs in
@@ -405,8 +406,8 @@ export type StepSettingsChanges = {
 export type QueueStep = {
   [S in ProcessingStep]: {
     step: S;
-    /** "waiting": not run yet, or to run again. */
-    state: 'waiting' | 'running' | 'done' | 'failed';
+    /** "waiting": not run yet, or to run again. "skipped": the chart came from USDB. */
+    state: 'waiting' | 'running' | 'done' | 'failed' | 'skipped';
     /** Without the `text` of lyrics. */
     settings: Partial<StepSettings[S]>;
     /** The last run took its output from before. */
@@ -418,6 +419,8 @@ export type QueueStep = {
     log?: string[];
     /** Of "write": how sure the engine is of the chart. Not there for one that was made before it had this. */
     quality?: Quality;
+    /** Of "lyrics": the chart is USDB's, and its GAP was moved by this much to fit the recording. */
+    usdb?: { id: number; shift_ms: number };
   } & NeedsDownloads;
 }[ProcessingStep];
 
@@ -642,6 +645,8 @@ export interface YouTubeSubtitles {
 export interface UsdbAccount {
   username: string;
   configured: boolean;
+  /** The user signed out here: the app doesn't lend its login again by itself. */
+  signed_out?: boolean;
 }
 
 export interface UsdbChart {
@@ -657,6 +662,8 @@ export interface UsdbChart {
   url: string;
   /** 0–1. */
   score: number;
+  /** The engine has listened: it is timed to another recording. */
+  unfit?: boolean;
 }
 
 export interface UsdbMatches {

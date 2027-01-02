@@ -41,6 +41,7 @@
 |----------|--------|
 | **Drag** | Move note(s) |
 | **Shift+Drag** | Move note(s) horizontally only (lock pitch) |
+| **Option+Drag** | Drag without snapping to what is near |
 | **←/→** | Move selected note ±1 beat (seek ±5s if no selection) |
 | **Shift+←/→** | Move selected note ±4 beats (seek ±1s if no selection) |
 | **↑** | Shift pitch +1 semitone |
@@ -55,9 +56,11 @@
 | Shortcut | Action |
 |----------|--------|
 | **Delete / Backspace** | Delete selected note(s) |
+| **Enter** | Write the lyrics on the note (also a double click); **Tab** and **Shift+Tab** go to the next and previous syllable, **Esc** cancels |
+| **Shift+N** | New note under the pointer |
 | **S** | Split note (context menu open) |
-| **J** | Merge with next note (context menu open) |
-| **Shift+J** | Merge with previous note (context menu open) |
+| **G** | Merge with next note (context menu open) |
+| **Shift+G** | Merge with previous note (context menu open) |
 | **P** | Play note pitch (context menu open) |
 
 ## Clipboard & Undo/Redo
@@ -83,11 +86,21 @@ in a duet song). Not hideable: Play, the time, audio source and volume, MIDI, BP
 
 | Shortcut | Action |
 |----------|--------|
-| **Ctrl/Cmd+B** | Grid Align mode (align grid to music) |
+| **A** | Select and move notes |
+| **B** | Blade: a click on a note splits it there |
+| **N** | Snapping on/off |
+| **Shift+B** | Grid Align mode (align grid to music) |
 | **Ctrl/Cmd+G** | Set GAP mode (pick which grid line is beat 0) |
 | **Space** | Play/pause playback |
-| **L** | Toggle loop on/off |
-| **M** | Toggle mic sing-along |
+| **R** | Toggle loop on/off, on the marked range if there is one |
+| **I** | Mark the beginning of a range at the playhead |
+| **O** | Mark the end of a range at the playhead |
+| **Option+X** | Clear the range and the loop |
+| **/** | Play around the selection, then go back to where the playhead was |
+| **Shift+Z** | Show the whole song; again: back to where you were |
+| **Ctrl/Cmd+=** | Zoom in |
+| **Ctrl/Cmd+-** | Zoom out |
+| **T** | Toggle mic sing-along |
 | **9** | Toggle MIDI playback |
 | **0** | Toggle metronome |
 | **Escape** | Cancel operation, clear selection, or clear loop |
@@ -99,6 +112,6 @@ in a duet song). Not hideable: Play, the time, audio source and volume, MIDI, BP
 | **Space** | Play/pause |
 | **←** | Seek backward 5 seconds (1 second with Shift) |
 | **→** | Seek forward 5 seconds (1 second with Shift) |
-| **L** | Toggle loop |
-| **M** | Toggle mic |
+| **R** | Toggle loop |
+| **T** | Toggle mic |
 | **Escape** | Clear loop |

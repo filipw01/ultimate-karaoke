@@ -1,15 +1,15 @@
 /**
  * What of the shell and its page lies over something else, is cut off, or is not all on the screen. Texts count by their
  * lines, without the air above and below the letters; a text that ends in "…" by what is left of it, and what a list has
- * scrolled away not at all. It uses nothing from outside itself: `test/browser/tv-fits.test.ts` hands it to a page as text.
+ * scrolled away not at all. `root`: what it looks at, such as an open window in place of the shell. It uses nothing from outside itself: `test/browser/tv-fits.test.ts` hands it to a page as text.
  */
-export function faults(): string[] {
+export function faults(root = ".shell"): string[] {
   type Part = { name: string; of: Element; left: number; right: number; top: number; bottom: number };
   const parts: Part[] = [];
   const found = new Set<string>();
   const add = (name: string, of: Element, box: DOMRect, air: number) => {
     const part = { name, of, left: box.left, right: box.right, top: box.top + box.height * air, bottom: box.bottom - box.height * air };
-    for (let up: Element | null = of; up && !up.matches(".shell"); up = up.parentElement) {
+    for (let up: Element | null = of; up && !up.matches(root); up = up.parentElement) {
       const { overflowX, overflowY, textOverflow, webkitLineClamp } = getComputedStyle(up);
       if (overflowX === "visible" && overflowY === "visible") continue;
       const edge = up.getBoundingClientRect();
@@ -21,7 +21,7 @@ export function faults(): string[] {
     }
     if (part.right - part.left >= 1 && part.bottom - part.top >= 1) parts.push(part);
   };
-  for (const of of document.querySelectorAll(".shell *")) {
+  for (const of of document.querySelectorAll(`${root} *`)) {
     if (getComputedStyle(of).visibility === "hidden" || !of.getClientRects().length) continue;
     if (of.matches("button, input, canvas, img, .tv-chip, .tv-mic, .tv-singer, .tv-cover, [role=switch], [role=slider], [data-box]")) {
       const what = of.textContent || of.getAttribute("aria-label") || of.getAttribute("placeholder") || "";

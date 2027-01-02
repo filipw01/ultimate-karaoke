@@ -12,6 +12,8 @@ import { FakeAudio, FakeEngine, FakeVideoPreview, WHISPER, WORD_MODEL, draftWith
 
 const charts = import.meta.glob<string>('../../../fixtures/charts/*.txt', { query: '?raw', import: 'default', eager: true });
 const languages = import.meta.glob<Record<string, string>>('../languages/*.json', { import: 'default', eager: true });
+/** The app's: the game's drawing in the preview asks for some. */
+const ofTheApp = import.meta.glob<Record<string, string>>('../../../languages/*.json', { import: 'default', eager: true });
 
 /** The lines of a small fixture again and again, so there is something to scroll; pitches counted from C4 become MIDI numbers. */
 function longer(text: string, times: number, every: number): string {
@@ -83,13 +85,13 @@ const videoPreview: FakeVideoPreview['start'] = (...args) => {
 
 function Demo() {
   const wanted = new URLSearchParams(location.search);
-  document.documentElement.dataset['theme'] = wanted.get('theme') === 'light' ? 'light' : 'dark';
   document.documentElement.classList.toggle('desk', wanted.has('desk'));
   const [song, setSong] = createSignal(wanted.get('song') ?? 'note-types');
   const [language, setLanguage] = createSignal(wanted.get('language') ?? 'en');
   const [open, setOpen] = createSignal(true);
   const t: Translate = (key, ...args) =>
-    (languages[`../languages/${language()}.json`]?.[key] ?? key).replace(/\{(\d)\}/g, (_, i) => String(args[i]));
+    (languages[`../languages/${language()}.json`]?.[key] ?? ofTheApp[`../../../languages/${language()}.json`]?.[key] ?? key)
+      .replace(/\{(\d)\}/g, (placeholder, i) => String(args[i] ?? placeholder));
   const at = () => names.indexOf(song());
   const host: EditorHost = {
     close: () => setOpen(false), settings, videoPreview: { start: videoPreview },
@@ -106,15 +108,6 @@ function Demo() {
         <select value={language()} onChange={event => setLanguage(event.currentTarget.value)}>
           <For each={Object.keys(languages)}>{path => <option value={path.slice(13, -5)}>{path.slice(13, -5)}</option>}</For>
         </select>
-        <button
-          type="button"
-          onClick={() => {
-            const { dataset } = document.documentElement;
-            dataset['theme'] = dataset['theme'] === 'dark' ? 'light' : 'dark';
-          }}
-        >
-          Dark or light
-        </button>
         <button type="button" onClick={() => (engine.failure = engine.failure ? null : 'The disk is full')}>Let saving fail, or work again</button>
         <button type="button" onClick={forget}>Listening needs a download</button>
         <code class="muted">Asked of the sound: {asked()}</code>

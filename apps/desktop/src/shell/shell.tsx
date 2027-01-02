@@ -28,7 +28,8 @@ const PLACES: { place: View; label: TextKey }[] = [
 
 const chosenPlace = () => document.querySelector<HTMLElement>('.places [aria-current="page"]');
 
-export function Shell(props: { children: JSX.Element }) {
+/** `filled`: the page has the whole window, without the row and the foot. */
+export function Shell(props: { filled: boolean; children: JSX.Element }) {
   // Whoever chose a place stays on it. A control that went away with its page leaves the focus there too
   createEffect(
     () => [view(), held()] as const,
@@ -46,7 +47,7 @@ export function Shell(props: { children: JSX.Element }) {
     if (runs && focused instanceof HTMLElement && focused.closest(".shell")) focused.blur();
   });
   return (
-    <div class="shell">
+    <div class="shell" data-filled={props.filled ? "true" : undefined}>
       <div class="shell-ground" data-open={view() === "sing" && !held() && !isStart() && waitsWithPicture() && picture() === "Shown" ? "true" : undefined} />
       <Row />
       <main class="place">{props.children}</main>
